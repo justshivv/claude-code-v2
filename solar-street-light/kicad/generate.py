@@ -121,19 +121,17 @@ def divider(rt, rb, cc, vt, vb, x, y, top, mid, cval='100n'):
 
 S1 = [
     Comp('PV1', 'Device:Solar_Cells', '80 W panel', 25.4, 90.17, 0,
-         {'1': 'VPV', '2': 'GND'}, board=False),
+         {'1': 'VBUS', '2': 'PV_N'}, board=False),
     Comp('J1', 'Connector_Generic:Conn_01x02', 'PANEL', 50.8, 90.17, 180,
-         {'1': 'VPV', '2': 'GND'}, TB2, refpos=((48.26, 81.28), (48.26, 97.79))),
-    FLAG('#FLG01', 40.64, 63.5, 'VPV'),
-    Comp('D3', 'Device:D_TVS', 'SMBJ28CA', 86.36, 90.17, 90, {'1': 'GND', '2': 'VPV'}, D_SMB,
+         {'1': 'VBUS', '2': 'PV_N'}, TB2, refpos=((48.26, 81.28), (48.26, 97.79))),
+    Comp('D3', 'Device:D_TVS', 'SMBJ28CA', 86.36, 90.17, 90, {'1': 'PV_N', '2': 'VBUS'}, D_SMB,
          refpos=((88.9, 88.9), (88.9, 91.44))),
-    *divider('R1', 'R2', 'C20', '200k', '10k', 111.76, 76.2, 'VPV', 'VPV_SNS'),
-    NMOS('Q5', '60V 4mOhm', 160.02, 63.5, 'Q5_G', 'VBUS', 'VPV', rot=270,
-         refpos=((166.37, 69.85), (166.37, 72.39))),
-    Comp('U3', 'Power_Management:LM74700', 'LM74700-Q1', 162.56, 104.14, 0,
-         {'1': 'U3_VCAP', '2': 'GND', '3': 'VPV', '4': 'VBUS', '5': 'Q5_G', '6': 'VPV'},
-         'Package_TO_SOT_SMD:SOT-23-6', refpos=((172.72, 102.87), (172.72, 105.41))),
-    C('C2', '100n', 139.7, 134.62, 'U3_VCAP', 'VPV', rot=90),
+    # panel negative-lead sense: Vpanel = VBUS - PV_N (same 22.5:1 ratio as R5/R6)
+    *divider('R1', 'R2', 'C20', '430k', '20k', 111.76, 76.2, 'PV_N', 'PVN_SNS'),
+    # PV reverse-polarity / night-isolation FET in the panel negative lead, switched by U1 (PV_EN)
+    R('R50', '100', 147.32, 104.14, 'PV_EN', 'Q7_G', rot=90),
+    R('R51', '100k', 157.48, 124.46, 'Q7_G', 'GND'),
+    NMOS('Q7', '60V 6mOhm@4.5V LL', 172.72, 104.14, 'Q7_G', 'PV_N', 'GND'),
     C('C3', '4.7u 100V', 195.58, 96.52, 'VBUS', 'GND', fp=C1210),
     C('C7', '4.7u 100V', 213.36, 96.52, 'VBUS', 'GND', fp=C1210),
     C('C8', '4.7u 100V', 231.14, 96.52, 'VBUS', 'GND', fp=C1210),
@@ -175,15 +173,20 @@ S1_NOTES = [
      'Day: synchronous buck VBUS (panel) -> battery, MPPT.  Night: the same bridge runs as a synchronous boost '
      'battery -> VBUS, which feeds the LED string (sheet 2).', 1.8),
     (304.8, 144.78, 'VBUS bus capacitors: C3, C7, C8, C9, C18, C19, C17', 1.27),
+    (127.0, 55.88, 'Q7: panel reverse polarity and night isolation.\n'
+     'U1 turns it on (PV_EN high) only when the panel voltage\n'
+     '(VBUS - PV_N) is above the battery voltage and the boost is off.', 1.27),
     (25.4, 226.06,
      'Notes\n'
      '- PV1: 80 W mono panel, Vmp 18-20 V, Voc <= 23 V (36 cells). Off-board, connects through J1. Panel Voc must stay '
      'below the LED string\'s turn-on voltage (about 30 V): no 72-cell panels.\n'
-     '- Q3, Q4, Q5: 60 V N-MOSFET, Rds(on) <= 5 mOhm (Q5 <= 4 mOhm), Qg <= 30 nC. L2: 47 uH, Isat >= 8 A, DCR <= 18 mOhm '
-     '(shared by both modes). F1: 10 A. These five have no footprint yet.\n'
-     '- Q5 + U3 block reverse polarity, and at night stop the boosted VBUS (about 35 V) from reaching the panel.\n'
+     '- Q3, Q4: 60 V N-MOSFET, Rds(on) <= 5 mOhm, Qg <= 30 nC. L2: 47 uH, Isat >= 8 A, DCR <= 18 mOhm '
+     '(shared by both modes). F1: 10 A. These have no footprint yet.\n'
+     '- Q7 (panel negative lead): 60 V logic-level N-MOSFET, <= 6 mOhm at 4.5 V, no footprint yet. Off: its body diode blocks a '
+     'reversed panel and, at night, current from VBUS back through the panel. On: removes the diode drop by day.\n'
+     '   R51 holds Q7 off during reset. The panel voltage is VBUS - PV_N (R5/R6 and R1/R2, both 22.5:1). D3 sits across the panel terminals.\n'
      '- D2 (across Q4) carries the current in the buck dead time; D1 (across Q3) in the boost dead time.\n'
-     '- Everything on VPV / VBUS / SW_C is rated 60 V or more; bus capacitors are 100 V X7R plus a 63 V polymer.\n'
+     '- Everything on VBUS / PV_N / SW_C is rated 60 V or more; bus capacitors are 100 V X7R plus a 63 V polymer.\n'
      '- R5/R6: ADC reading of VBUS (panel voltage by day, LED voltage at night) and the 43.2 V over-voltage trip.\n'
      '- R12 is a Kelvin shunt: route VCHG and VCHG_SH to U5 as a tight pair. Hot loop C3/C7/C8 -> Q3 -> Q4 as small as possible.\n'
      '- BT1 (LiFePO4 4S5P, 12.8 V 30 Ah) and BMS1 are off-board; they connect through J2.\n'
@@ -231,8 +234,8 @@ S2_NOTES = [
 U1_PINS = {'1': '+5V', '2': NC, '3': 'GND', '4': 'XIN', '5': 'XOUT', '6': 'RST',
            '7': 'TCK', '8': 'TDIO', '9': 'PIR_IN', '10': 'LED_EN', '11': NC,
            '12': 'NTC_LED', '13': 'NTC_BAT', '14': 'VBUS_SNS', '15': 'ILED',
-           '16': 'ICHG', '17': 'VBAT_SNS', '18': 'VPV_SNS', '19': 'RXD', '20': 'TXD',
-           '21': NC, '22': NC, '23': NC, '24': 'FLT', '25': NC, '26': NC,
+           '16': 'ICHG', '17': 'VBAT_SNS', '18': 'PVN_SNS', '19': 'RXD', '20': 'TXD',
+           '21': NC, '22': NC, '23': 'PV_EN', '24': 'FLT', '25': NC, '26': NC,
            '27': 'LI', '28': 'HI'}
 
 S3 = [
@@ -292,7 +295,7 @@ S3_NOTES = [
      '12-bit ADC with 2.048 V reference.', 1.5),
     (25.4, 238.76,
      'Notes\n'
-     '- Unused pins P1.0, P1.6, P0.5, P0.6, P0.7, PWM2 and PWM3: set as outputs driven low in firmware.\n'
+     '- Unused pins P1.0, P1.6, P0.6, P0.7, PWM2 and PWM3: set as outputs driven low in firmware.\n'
      '- NTC readings scale with the 5 V rail: correct them with the internal 1/4 VDD ADC channel.\n'
      '- C25/C26: use the load capacitance from the crystal datasheet (typ. 10-15 pF).\n'
      '- Every ADC divider has 100 nF at the divider. Analog ground (dividers, NTCs, U5/U6) joins '

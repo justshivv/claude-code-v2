@@ -110,26 +110,26 @@ SC95F8523 VERSION: one EG2132 half-bridge shared by charger and LED driver, 100 
   Worst-case EG2132 (minimum drive, 350 ns dead time): 96.74 %
 
   Charger: shared bridge as a synchronous buck, 47 uH, EG2132
-     80 W from the panel: 97.80 %  (worst case 97.68 %, ripple 0.71 A)
-     40 W from the panel: 98.01 %  (worst case 97.88 %, ripple 0.71 A)
-     16 W from the panel: 96.98 %  (worst case 96.85 %, ripple 0.71 A)
+     80 W from the panel: 97.70 %  (worst case 97.57 %, ripple 0.71 A)
+     40 W from the panel: 97.95 %  (worst case 97.83 %, ripple 0.71 A)
+     16 W from the panel: 96.96 %  (worst case 96.83 %, ripple 0.71 A)
 
   Loss breakdown, charger at 80 W, 18 V -> 13.6 V
-  L2 copper (18 mOhm)                        596.5 mW
+  L2 copper (18 mOhm)                        595.2 mW
   L2 core                                     88.3 mW
-  Q3 conduction                              175.3 mW
-  Q4 conduction                               56.7 mW
-  Q3 switching (25 ns edges)                 129.4 mW
+  Q3 conduction                              174.9 mW
+  Q4 conduction                               56.6 mW
+  Q3 switching (25 ns edges)                 129.3 mW
   Coss Q3+Q4+D1 (600 pF)                       9.7 mW
-  D2 during 2 x 250 ns dead time             129.4 mW
+  D2 during 2 x 250 ns dead time             129.3 mW
   gate drive (2 x 30 nC at battery V)         81.6 mW
-  charge shunt R12 (2 mOhm)                   66.2 mW
-  reverse-battery FET Q6 (3 mOhm, 4.2 hot)   139.0 mW
-  ideal-diode Q5 (4 mOhm)                     79.0 mW
+  charge shunt R12 (2 mOhm)                   66.1 mW
+  reverse-battery FET Q6 (3 mOhm, 4.2 hot)   138.7 mW
+  PV FET Q7 (6 mOhm at 4.5 V, 8.4 hot)       165.9 mW
   5 V rail + L78L05 + EG2132                 157.8 mW
   caps ESR + PCB copper                       50.0 mW
-  TOTAL                                     1758.9 mW
-  efficiency 97.80 %
+  TOTAL                                     1843.4 mW
+  efficiency 97.70 %
   Below about 0.3 A charge current, firmware holds LIN low (asynchronous buck, D2 conducts).
 
   Standby and energy budget
@@ -156,4 +156,4 @@ SC95F8523 VERSION: one EG2132 half-bridge shared by charger and LED driver, 100 
     REF_D battery OV     1.4872 V -> 15.02 V (about 14.72-15.32 V)
 
   Chain efficiency, SC95F8523 version
-    battery->LED 96.9 % (whole night 95.8 %), panel->battery 96.8 %, panel->LED incl. battery 90.1 %
+    battery->LED 96.9 % (whole night 95.8 %), panel->battery 96.7 %, panel->LED incl. battery 90.0 %

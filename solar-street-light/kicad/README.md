@@ -34,7 +34,7 @@ changes will be overwritten the next time it runs.
 ## Symbols
 
 Library symbols (with their pin numbers) come from the KiCad 7 symbol library:
-INA181, LM2901, LM74700, L78L05, LM4040-2.5, and the passive parts. Three
+INA181, LM2901, L78L05, LM4040-2.5, and the passive parts. Three
 symbols are custom, in `solar_light.kicad_sym` (registered in `sym-lib-table`):
 
 - **SC95F8523**: pins from the SinOne datasheet V0.3, 28-pin package.
@@ -43,7 +43,7 @@ symbols are custom, in `solar_light.kicad_sym` (registered in `sym-lib-table`):
 
 ## Before layout
 
-- **No footprint yet**: Q3, Q4, Q5, Q6 (power MOSFETs), L2 (inductor) and F1 (fuse).
+- **No footprint yet**: Q3, Q4, Q6, Q7 (power MOSFETs), L2 (inductor) and F1 (fuse).
   Pick the exact parts, then assign footprints. The KiCad MOSFET symbol is
   G-D-S = 1-2-3; check that against the footprint's pad numbers.
 - **Q2** has a SOT-23 footprint, which assumes the part's pinout is G-S-D = 1-2-3.

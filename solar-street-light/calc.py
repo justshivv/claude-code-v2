@@ -270,7 +270,7 @@ def charger_shared(pin, vin=18.0, vbat=13.6, edge=None, dt=None):
             "gate drive (2 x 30 nC at battery V)": 2 * QG * vbat * F_SW,
             "charge shunt R12 (2 mOhm)": iout**2 * 0.002,
             "reverse-battery FET Q6 (3 mOhm, 4.2 hot)": iout**2 * 0.0042,
-            "ideal-diode Q5 (4 mOhm)": (pin / vin)**2 * 0.004,
+            "PV FET Q7 (6 mOhm at 4.5 V, 8.4 hot)": (pin / vin)**2 * 0.0084,
             "5 V rail + L78L05 + EG2132": RAIL * vbat,
             "caps ESR + PCB copper": 0.05,
         }
