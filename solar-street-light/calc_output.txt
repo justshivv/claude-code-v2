@@ -83,19 +83,19 @@ CHARGER PWM RESOLUTION (firmware duty control)
 SC95F8523 VERSION: one EG2132 half-bridge shared by charger and LED driver, 100 kHz
 
   LED driver: shared bridge as a synchronous boost, 47 uH, EG2132
-    Vin 11.2 V  D=0.684  Iin=1.84 A  dI=1.63 A  valley +1.03 A  eff=96.90 %
-    Vin 12.8 V  D=0.639  Iin=1.61 A  dI=1.74 A  valley +0.74 A  eff=96.95 %
-    Vin 14.4 V  D=0.594  Iin=1.43 A  dI=1.82 A  valley +0.52 A  eff=96.95 %
-     50 % brightness  eff=95.65 %  (inductor valley -0.04 A)
-     30 % brightness  eff=93.57 %  (inductor valley -0.35 A)
+    Vin 11.2 V  D=0.684  Iin=1.84 A  dI=1.63 A  valley +1.03 A  eff=96.86 %
+    Vin 12.8 V  D=0.639  Iin=1.61 A  dI=1.74 A  valley +0.74 A  eff=96.91 %
+    Vin 14.4 V  D=0.594  Iin=1.43 A  dI=1.82 A  valley +0.52 A  eff=96.91 %
+     50 % brightness  eff=95.58 %  (inductor valley -0.04 A)
+     30 % brightness  eff=93.45 %  (inductor valley -0.35 A)
     whole night ([(4, 1.0), (2, 0.5), (6, 0.3)]): 95.8 %, 142 Wh from the battery
 
   Loss breakdown, LED driver at 12.8 V, 20 W
   L2 copper (18 mOhm)                         51.3 mW
   L2 core                                     92.2 mW
-  Q4 conduction                               12.7 mW
+  Q4 conduction                               12.8 mW
   Q3 conduction                                7.2 mW
-  Q4 switching (25 ns edges)                  71.4 mW
+  Q4 switching (25 ns edges)                  71.5 mW
   Coss Q3+Q4+D1 (600 pF)                      37.7 mW
   D1 during 2 x 250 ns dead time              36.3 mW
   gate drive (2 x 30 nC at battery V)         76.8 mW
@@ -103,19 +103,19 @@ SC95F8523 VERSION: one EG2132 half-bridge shared by charger and LED driver, 100 
   reverse-battery FET Q6 (3 mOhm, 4.2 hot)    10.9 mW
   LED sense R14 (0.1 Ohm)                     31.9 mW
   LED disconnect Q2                            6.4 mW
-  5 V rail + L78L05 + EG2132                 148.5 mW
+  5 V rail + L78L05 + EG2132                 156.2 mW
   caps ESR + PCB copper                       30.0 mW
-  TOTAL                                      629.4 mW
-  efficiency 96.95 %
-  Worst-case EG2132 (minimum drive, 350 ns dead time): 96.74 %
+  TOTAL                                      637.2 mW
+  efficiency 96.91 %
+  Worst-case EG2132 (minimum drive, 350 ns dead time): 96.71 %
 
   Charger: shared bridge as a synchronous buck, 47 uH, EG2132
-     80 W from the panel: 97.70 %  (worst case 97.57 %, ripple 0.71 A)
-     40 W from the panel: 97.95 %  (worst case 97.83 %, ripple 0.71 A)
-     16 W from the panel: 96.96 %  (worst case 96.83 %, ripple 0.71 A)
+     80 W from the panel: 97.69 %  (worst case 97.56 %, ripple 0.71 A)
+     40 W from the panel: 97.93 %  (worst case 97.81 %, ripple 0.71 A)
+     16 W from the panel: 96.91 %  (worst case 96.78 %, ripple 0.71 A)
 
   Loss breakdown, charger at 80 W, 18 V -> 13.6 V
-  L2 copper (18 mOhm)                        595.2 mW
+  L2 copper (18 mOhm)                        595.1 mW
   L2 core                                     88.3 mW
   Q3 conduction                              174.9 mW
   Q4 conduction                               56.6 mW
@@ -123,18 +123,18 @@ SC95F8523 VERSION: one EG2132 half-bridge shared by charger and LED driver, 100 
   Coss Q3+Q4+D1 (600 pF)                       9.7 mW
   D2 during 2 x 250 ns dead time             129.3 mW
   gate drive (2 x 30 nC at battery V)         81.6 mW
-  charge shunt R12 (2 mOhm)                   66.1 mW
+  charge shunt R12 (2 mOhm)                   66.0 mW
   reverse-battery FET Q6 (3 mOhm, 4.2 hot)   138.7 mW
   PV FET Q7 (6 mOhm at 4.5 V, 8.4 hot)       165.9 mW
-  5 V rail + L78L05 + EG2132                 157.8 mW
+  5 V rail + L78L05 + EG2132                 165.9 mW
   caps ESR + PCB copper                       50.0 mW
-  TOTAL                                     1843.4 mW
-  efficiency 97.70 %
+  TOTAL                                     1851.3 mW
+  efficiency 97.69 %
   Below about 0.3 A charge current, firmware holds LIN low (asynchronous buck, D2 conducts).
 
   Standby and energy budget
-    always-on draw: 148 mW (3.6 Wh/day), of which L78L05 quiescent 58 mW
-    battery draw per 24 h: 144 Wh -> autonomy 2.41 nights
+    always-on draw: 156 mW (3.7 Wh/day), of which L78L05 quiescent 58 mW
+    battery draw per 24 h: 144 Wh -> autonomy 2.40 nights
 
   Duty resolution and dithering (32 MHz / 100 kHz = 320 counts)
     one count: VBUS step 307 mV -> LED current step 51 mA without dithering
@@ -148,12 +148,16 @@ SC95F8523 VERSION: one EG2132 half-bridge shared by charger and LED driver, 100 
     Iled 30 %                                      0.339 V =   678 counts
     Ichg 5.8 A (INA181A3 x100, 2 mOhm, REF=GND)    1.160 V =  2320 counts
     Ichg 0.3 A asynchronous threshold              0.060 V =   120 counts
+    Idis 1.84 A (INA181A3 x100, R12 reversed)      0.368 V =   736 counts
+    Idis 2.5 A firmware limit                      0.500 V =  1000 counts
+    Idis 3.0 A hardware trip                       0.600 V =  1200 counts
 
   Fault thresholds from VREF25 (LM4040-2.5)
     REF_A LED current    1.7960 V ->  0.90 A (about 0.88-0.92 A)
     REF_B VBUS OVP       1.9216 V -> 43.24 V (about 42.37-44.10 V)
     REF_C charge OC      1.3843 V ->  6.92 A (about 6.78-7.06 A)
     REF_D battery OV     1.4872 V -> 15.02 V (about 14.72-15.32 V)
+    REF_E discharge OC   0.6010 V ->  3.00 A (about 2.94-3.06 A)
 
   Chain efficiency, SC95F8523 version
     battery->LED 96.9 % (whole night 95.8 %), panel->battery 96.7 %, panel->LED incl. battery 90.0 %

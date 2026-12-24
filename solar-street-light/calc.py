@@ -209,7 +209,7 @@ F_SW = 100e3
 L_SH, DCR_SH = 47e-6, 0.018      # shared inductor: 47 uH, Isat >= 8 A, DCR <= 18 mOhm
 RDS_HOT = 0.007                  # Q3/Q4 5 mOhm at 25 C
 QG = 30e-9
-I_5V_RAIL = 0.007        # SC95F8523 4.5 mA + 2x INA181 + LM2901 + LM4040 bias, A
+I_5V_RAIL = 0.0076       # SC95F8523 4.5 mA + 3x INA181 + LM2901 + LM2903 + LM4040 bias, A
 I_78L05_Q = 0.0045       # L78L05 quiescent current, A (about 3-6 mA)
 I_DRV_Q = 0.0001         # EG2132 quiescent, 100 uA
 RAIL = I_5V_RAIL + I_78L05_Q + I_DRV_Q
@@ -341,14 +341,18 @@ lsb = 2.048 / 4096
 for name, v in (("Iled full (INA181A1 x20, 0.1 Ohm)", 0.565 * 0.1 * 20),
                 ("Iled 30 %", 0.3 * 0.565 * 0.1 * 20),
                 ("Ichg 5.8 A (INA181A3 x100, 2 mOhm, REF=GND)", 5.8 * 0.002 * 100),
-                ("Ichg 0.3 A asynchronous threshold", 0.3 * 0.002 * 100)):
+                ("Ichg 0.3 A asynchronous threshold", 0.3 * 0.002 * 100),
+                ("Idis 1.84 A (INA181A3 x100, R12 reversed)", 1.84 * 0.002 * 100),
+                ("Idis 2.5 A firmware limit", 2.5 * 0.002 * 100),
+                ("Idis 3.0 A hardware trip", 3.0 * 0.002 * 100)):
     print(f"    {name:<46s} {v:5.3f} V = {v/lsb:5.0f} counts")
 
 print("\n  Fault thresholds from VREF25 (LM4040-2.5)")
 for nm, r1, r2, scale, unit in (("REF_A LED current", 3.92, 10, 1 / (0.1 * 20), "A"),
                                 ("REF_B VBUS OVP", 3.01, 10, 22.5, "V"),
                                 ("REF_C charge OC", 8.06, 10, 1 / (0.002 * 100), "A"),
-                                ("REF_D battery OV", 6.81, 10, 10.1, "V")):
+                                ("REF_D battery OV", 6.81, 10, 10.1, "V"),
+                                ("REF_E discharge OC", 31.6, 10, 1 / (0.002 * 100), "A")):
     ref = 2.5 * r2 / (r1 + r2)
     lo, hi = ref * 0.98 * scale, ref * 1.02 * scale          # 0.5 % ref + 1 % resistors, rough
     print(f"    {nm:<20s} {ref:.4f} V -> {ref*scale:5.2f} {unit} "

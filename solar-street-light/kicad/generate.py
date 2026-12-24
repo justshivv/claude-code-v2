@@ -232,7 +232,7 @@ S2_NOTES = [
 # Sheet 3: SC95F8523, supplies, connectors
 # ---------------------------------------------------------------------------
 U1_PINS = {'1': '+5V', '2': NC, '3': 'GND', '4': 'XIN', '5': 'XOUT', '6': 'RST',
-           '7': 'TCK', '8': 'TDIO', '9': 'PIR_IN', '10': 'LED_EN', '11': NC,
+           '7': 'TCK', '8': 'TDIO', '9': 'PIR_IN', '10': 'LED_EN', '11': 'IDIS',
            '12': 'NTC_LED', '13': 'NTC_BAT', '14': 'VBUS_SNS', '15': 'ILED',
            '16': 'ICHG', '17': 'VBAT_SNS', '18': 'PVN_SNS', '19': 'RXD', '20': 'TXD',
            '21': NC, '22': NC, '23': 'PV_EN', '24': 'FLT', '25': NC, '26': NC,
@@ -295,7 +295,7 @@ S3_NOTES = [
      '12-bit ADC with 2.048 V reference.', 1.5),
     (25.4, 238.76,
      'Notes\n'
-     '- Unused pins P1.0, P1.6, P0.6, P0.7, PWM2 and PWM3: set as outputs driven low in firmware.\n'
+     '- Unused pins P1.0, P0.6, P0.7, PWM2 and PWM3: set as outputs driven low in firmware.\n'
      '- NTC readings scale with the 5 V rail: correct them with the internal 1/4 VDD ADC channel.\n'
      '- C25/C26: use the load capacitance from the crystal datasheet (typ. 10-15 pF).\n'
      '- Every ADC divider has 100 nF at the divider. Analog ground (dividers, NTCs, U5/U6) joins '
@@ -332,6 +332,21 @@ S4 = [
     R('R37', '1k', 246.38, 134.62, 'U6_OUT', 'ILED', rot=90),
     C('C41', '10n', 264.16, 147.32, 'ILED', 'GND'),
     C('C42', '100n', 180.34, 114.3, '+5V', 'GND'),
+    # battery discharge current: same shunt R12, inputs reversed (unidirectional, REF = GND)
+    Comp('U8', 'Amplifier_Current:INA181', 'INA181A3', 76.2, 144.78, 0,
+         {'1': 'U8_OUT', '2': 'GND', '3': 'VCHG_SH', '4': 'VCHG', '5': 'GND', '6': '+5V'},
+         'Package_TO_SOT_SMD:SOT-23-6', refpos=((81.28, 135.89), (81.28, 153.67))),
+    R('R52', '1k', 106.68, 144.78, 'U8_OUT', 'IDIS', rot=90),
+    C('C53', '10n', 121.92, 157.48, 'IDIS', 'GND'),
+    C('C54', '100n', 50.8, 139.7, '+5V', 'GND'),
+    # discharge over-current comparator (U11A) and its threshold
+    Comp('U11', 'Comparator:LM2903', 'LM2903', 152.4, 144.78, 0,
+         {'2': 'IDIS', '3': 'REF_E', '1': 'FLT'}, SOIC8, unit=1),
+    Comp('U11', 'Comparator:LM2903', 'LM2903 (spare)', 152.4, 170.18, 0,
+         {'5': 'GND', '6': 'VREF25', '7': NC}, SOIC8, unit=2),
+    Comp('U11', 'Comparator:LM2903', 'LM2903', 182.88, 157.48, 0,
+         {'8': '+5V', '4': 'GND'}, SOIC8, unit=3, refpos=((187.96, 154.94), (187.96, 160.02))),
+    C('C55', '100n', 198.12, 160.02, '+5V', 'GND'),
     # comparators: signal on -, threshold on +, open-collector outputs to FLT
     Comp('U2', 'Comparator:LM2901', 'LM2901', 50.8, 205.74, 0,
          {'4': 'ILED', '5': 'REF_A', '2': 'FLT'}, SOIC14, unit=1),
@@ -349,12 +364,13 @@ S4 = [
     R('R48', '2.4k', 391.16, 60.96, '+5V', 'VREF25'),
     Comp('U10', 'Reference_Voltage:LM4040DBZ-2.5', 'LM4040-2.5', 391.16, 93.98, 90,
          {'1': 'VREF25', '2': 'GND'}, SOT23, refpos=((394.97, 92.71), (394.97, 95.25))),
-    C('C51', '100n', 378.46, 93.98, 'VREF25', 'GND'),
+    C('C51', '100n', 381.0, 76.2, 'VREF25', 'GND'),
     # threshold dividers (from VREF25)
-    *divider('R39', 'R40', 'C45', '3.92k 1%', '10k 1%', 289.56, 101.6, 'VREF25', 'REF_A'),
-    *divider('R41', 'R42', 'C46', '3.01k 1%', '10k 1%', 314.96, 101.6, 'VREF25', 'REF_B'),
-    *divider('R43', 'R44', 'C47', '8.06k 1%', '10k 1%', 340.36, 101.6, 'VREF25', 'REF_C'),
-    *divider('R45', 'R46', 'C48', '6.81k 1%', '10k 1%', 365.76, 101.6, 'VREF25', 'REF_D'),
+    *divider('R39', 'R40', 'C45', '3.92k 1%', '10k 1%', 279.4, 101.6, 'VREF25', 'REF_A'),
+    *divider('R41', 'R42', 'C46', '3.01k 1%', '10k 1%', 302.26, 101.6, 'VREF25', 'REF_B'),
+    *divider('R43', 'R44', 'C47', '8.06k 1%', '10k 1%', 325.12, 101.6, 'VREF25', 'REF_C'),
+    *divider('R45', 'R46', 'C48', '6.81k 1%', '10k 1%', 347.98, 101.6, 'VREF25', 'REF_D'),
+    *divider('R53', 'R54', 'C56', '31.6k 1%', '10k 1%', 370.84, 101.6, 'VREF25', 'REF_E'),
 ]
 S4_NOTES = [
     (25.4, 30.48, 'Sheet 4: gate driver, current sense and fault comparators', 2.0),
@@ -363,7 +379,8 @@ S4_NOTES = [
      'REF_B 1.92 V = 43.2 V on VBUS\n'
      'REF_C 1.38 V = 6.9 A charge current\n'
      'REF_D 1.49 V = 15.0 V battery\n'
-     'U10 current: about 0.38 mA (R48 1.04 mA minus 0.66 mA in the dividers)', 1.5),
+     'REF_E 0.60 V = 3.0 A battery discharge (U8 x100, R12 2 mOhm), U11A\n'
+     'U10 current: about 0.32 mA (R48 1.04 mA minus 0.72 mA in the dividers)', 1.5),
     (25.4, 185.42, 'U2 LM2901: open-collector outputs wired together on FLT (U1 pin 24, active low, '
      'latched, 1 us filter). Signal on -, threshold on +, so a fault pulls FLT low.', 1.5),
     (25.4, 233.68,
@@ -374,7 +391,10 @@ S4_NOTES = [
      '- Night (boost): the same pair, Q4 is the switch and Q3 the synchronous rectifier. At low LED power HIN can be held low (D1 conducts).\n'
      '- R29, R30: PWM pins go high-impedance on a FLT fault; these keep both FETs off.\n'
      '- U4 VS pin is SW_C (sheet 1). D16 (ultrafast, >=100 V) and C36 (100 nF) form the bootstrap supply.\n'
-     '- U5: charge current 5.8 A -> 1.16 V, 7 A -> 1.40 V (charging direction only).  U6: LED current 0.565 A -> 1.13 V.\n'
+     '- U5 reads charge current (5.8 A -> 1.16 V), U8 discharge current (1.84 A -> 0.37 V, 3 A -> 0.60 V): same shunt R12, inputs swapped.\n'
+     '   Both Kelvin-connect to R12. U6: LED current 0.565 A -> 1.13 V.\n'
+     '- Over-current: charge U2C 6.9 A, discharge U11A 3.0 A, both pull FLT low. Firmware limits first (5.8 A charge, 2.5 A discharge).\n'
+     '   U11B is spare: + to GND, - to VREF25, output open.\n'
      '- U6 IN- (pin 4) must be Kelvin-routed to the ground pad of R14, not to the nearest ground.', 1.5),
 ]
 
