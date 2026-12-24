@@ -194,153 +194,165 @@ for d in (0.70, 0.85):
 # channels (32 MHz clock); one FLT input.
 # ======================================================================
 print("\n" + "#" * 64)
-print("SC95F8523 VERSION: both converters at 100 kHz (shared PWM period)")
+print("SC95F8523 VERSION: one EG2132 half-bridge shared by charger and LED driver, 100 kHz")
 
 
-# Parts in the KiCad project (kicad/): IR2104 half-bridge driver for the
-# charger, UCC27511 for the boost switch, both supplied from the battery
-# (VDRV); L78L05 5 V regulator; LM4040-2.5 reference for fault thresholds.
-# IR2104 drive: 130/270 mA minimum (KiCad symbol lists 210/360 mA typical).
-# With Qgs2+Qgd of about 10 nC that gives roughly 77 + 37 = 115 ns of
-# switching edges (conservative, minimum drive). Dead time is fixed inside
-# the IR2104 at about 520 ns. Check both against the IR2104 datasheet.
-IR_EDGE = 115e-9
-IR_DT = 520e-9
+# One EG2132 half-bridge (Q3/Q4) and one inductor L2 do both jobs:
+# by day a synchronous buck VBUS (panel) -> battery, at night the same
+# bridge runs as a synchronous boost battery -> VBUS, which feeds the LED
+# string. EG2132 (datasheet V1.1): 1.0/1.5 A drive (0.7/1.0 A minimum),
+# internal dead time 150-350 ns (250 typical). With Qgs2+Qgd about 10 nC
+# the switching edges come to roughly 25 ns (35 ns at minimum drive).
+EDGE = 25e-9
+DTIME = 250e-9
+F_SW = 100e3
+L_SH, DCR_SH = 47e-6, 0.018      # shared inductor: 47 uH, Isat >= 8 A, DCR <= 18 mOhm
+RDS_HOT = 0.007                  # Q3/Q4 5 mOhm at 25 C
+QG = 30e-9
 I_5V_RAIL = 0.007        # SC95F8523 4.5 mA + 2x INA181 + LM2901 + LM4040 bias, A
 I_78L05_Q = 0.0045       # L78L05 quiescent current, A (about 3-6 mA)
-I_DRV_Q = 0.0008         # IR2104 + UCC27511 idle supply, A (estimate)
+I_DRV_Q = 0.0001         # EG2132 quiescent, 100 uA
+RAIL = I_5V_RAIL + I_78L05_Q + I_DRV_Q
 
 
-def boost_sc95(vin, pout, vled, f=100e3, L=100e-6, sync=False):
-    """Async: UCC27511 drives Q1, D1 rectifies. Sync: a second IR2104
-    drives Q1 (LO) and Q6 (HO), D1 kept for the dead time."""
+def led_boost(vin, pout, vled=vled, edge=None, dt=None):
+    """Night: Q4 switches, Q3 is the synchronous rectifier, D1 carries the dead time."""
+    edge = EDGE if edge is None else edge
+    dt = DTIME if dt is None else dt
     iled = pout / vled
-    vd = 0.42
-    vout = vled + 0.1 * iled + (0.0 if sync else vd)
-    d = 1 - vin / vout
-    edge = IR_EDGE if sync else 20e-9
-    eff = 0.95
-    for _ in range(20):
+    vbus = vled + 0.1 * iled
+    d = 1 - vin / vbus
+    eff = 0.96
+    for _ in range(30):
         iin = pout / eff / vin
-        di = vin * d / (f * L)
-        irms_l = sqrt(iin**2 + di**2 / 12)
-        irms_q = iin * sqrt(d)
-        irms_sr = iin * sqrt(1 - d)
+        di = vin * d / (F_SW * L_SH)
+        irms2 = iin**2 + di**2 / 12
+        ival = iin - di / 2
         loss = {
-            "inductor DCR (40 mOhm)": irms_l**2 * 0.040,
-            "inductor core": 0.06,
-            "Q1 conduction (14 mOhm hot)": irms_q**2 * 0.014,
-            f"Q1 switching (edges {edge*1e9:.0f} ns)": 0.5 * vout * iin * edge * f,
-            "Q1 Coss (300 pF)": 0.5 * 300e-12 * vout**2 * f,
-            "gate drive (25 nC at VDRV = battery)": 25e-9 * vin * f * (2 if sync else 1),
-            "LED sense resistor (0.1 Ohm)": iled**2 * 0.100,
-            "switch sense, fault only (33 mOhm)": irms_q**2 * 0.033,
-            "LED disconnect FET (20 mOhm)": iled**2 * 0.020,
-            "5 V rail: loads 7 mA + L78L05 4.5 mA": (I_5V_RAIL + I_78L05_Q) * vin,
-            "gate drivers idle": I_DRV_Q * vin,
-            "caps ESR + PCB copper": 0.035,
+            "L2 copper (18 mOhm)": irms2 * DCR_SH,
+            "L2 core": 0.04 + 0.03 * di,
+            "Q4 conduction": irms2 * d * RDS_HOT,
+            "Q3 conduction": irms2 * (1 - d) * RDS_HOT,
+            f"Q4 switching ({edge*1e9:.0f} ns edges)": 0.5 * vbus * iin * edge * F_SW,
+            "Coss Q3+Q4+D1 (600 pF)": 0.5 * 600e-12 * vbus**2 * F_SW * (1 if ival > 0 else 0.4),
+            f"D1 during 2 x {dt*1e9:.0f} ns dead time": 2 * dt * F_SW * 0.45 * iin,
+            "gate drive (2 x 30 nC at battery V)": 2 * QG * vin * F_SW,
+            "R12 shunt + F1": irms2 * 0.002 + iin**2 * 0.004,
+            "LED sense R14 (0.1 Ohm)": iled**2 * 0.100,
+            "LED disconnect Q2": iled**2 * 0.020,
+            "5 V rail + L78L05 + EG2132": RAIL * vin,
+            "caps ESR + PCB copper": 0.03,
         }
-        if sync:
-            loss["Q6 conduction (14 mOhm hot)"] = irms_sr**2 * 0.014
-            loss["D1 during 2 x 520 ns dead time"] = 2 * IR_DT * f * 0.45 * iin
-        else:
-            loss["Schottky diode D1"] = vd * iled
         ptot = sum(loss.values())
         eff = pout / (pout + ptot)
-    return eff, loss, d, iin, di
+    return eff, loss, d, iin, di, ival
 
 
-def charger_sc95(pin, vin=18.0, vbat=13.6, f=100e3):
-    """Sync buck driven by the IR2104: slow edges, 520 ns dead time, D2 conducts."""
-    eff, loss, d, iout, di = buck_losses(vin, vbat, pin)
-    loss = dict(loss)
-    loss.pop("high-side FET switching (tr+tf=20 ns)")
-    loss.pop("dead-time body diode (2x20 ns)")
-    loss.pop("gate drive (2x30 nC, 10 V)")
-    loss.pop("PIC + 5 V/10 V rails + gate driver")
-    loss[f"Q3 switching (IR2104 edges {IR_EDGE*1e9:.0f} ns)"] = 0.5 * vin * iout * IR_EDGE * f
-    loss["D2 during 2 x 520 ns dead time"] = 2 * IR_DT * f * 0.45 * iout
-    loss["gate drive (2 x 30 nC at VDRV)"] = 2 * 30e-9 * vbat * f
-    loss["5 V rail + L78L05 + drivers idle"] = (I_5V_RAIL + I_78L05_Q + I_DRV_Q) * vbat
-    ptot = sum(loss.values())
-    return (pin - ptot) / pin, loss
+def charger_shared(pin, vin=18.0, vbat=13.6, edge=None, dt=None):
+    """Day: Q3 switches, Q4 is the synchronous rectifier, D2 carries the dead time."""
+    edge = EDGE if edge is None else edge
+    dt = DTIME if dt is None else dt
+    eff = 0.98
+    for _ in range(30):
+        iout = pin * eff / vbat
+        d = vbat / vin
+        di = (vin - vbat) * d / (F_SW * L_SH)
+        irms2 = iout**2 + di**2 / 12
+        loss = {
+            "L2 copper (18 mOhm)": irms2 * DCR_SH,
+            "L2 core": 0.06 + 0.04 * di,
+            "Q3 conduction": irms2 * d * RDS_HOT,
+            "Q4 conduction": irms2 * (1 - d) * RDS_HOT,
+            f"Q3 switching ({edge*1e9:.0f} ns edges)": 0.5 * vin * iout * edge * F_SW,
+            "Coss Q3+Q4+D1 (600 pF)": 0.5 * 600e-12 * vin**2 * F_SW,
+            f"D2 during 2 x {dt*1e9:.0f} ns dead time": 2 * dt * F_SW * 0.45 * iout,
+            "gate drive (2 x 30 nC at battery V)": 2 * QG * vbat * F_SW,
+            "charge shunt R12 (2 mOhm)": iout**2 * 0.002,
+            "ideal-diode Q5 (4 mOhm)": (pin / vin)**2 * 0.004,
+            "5 V rail + L78L05 + EG2132": RAIL * vbat,
+            "caps ESR + PCB copper": 0.05,
+        }
+        ptot = sum(loss.values())
+        eff = (pin - ptot) / pin
+    return eff, loss, d, iout, di
 
 
-for sync in (False, True):
-    name = "synchronous (Q6 + second IR2104)" if sync else "asynchronous (UCC27511 + D1)"
-    print(f"\n  Boost, {name}")
-    for vin in (BAT_V_MIN, BAT_V_NOM, BAT_V_MAX):
-        e, loss, d, iin, di = boost_sc95(vin, P_LED, vled, sync=sync)
-        print(f"    Vin {vin:4.1f} V  D={d:.3f}  Ipk={iin+di/2:.2f} A  dI={di:.2f} A  eff={e*100:.2f} %")
-    for frac in (0.5, 0.3):
-        e, *_ = boost_sc95(BAT_V_NOM, P_LED * frac, vled * 0.97, sync=sync)
-        print(f"    {frac*100:3.0f} % brightness  eff={e*100:.2f} %")
-e_async, loss_a, *_ = boost_sc95(BAT_V_NOM, P_LED, vled)
-show("  Loss breakdown, async boost at 12.8 V, 20 W", loss_a, P_LED, e_async)
-e_sync = boost_sc95(BAT_V_NOM, P_LED, vled, sync=True)[0]
-print("  With IR2104 edges and dead time the synchronous boost is not better than D1,"
-      " so keep the asynchronous boost.")
+def night_average(fn):
+    pts = [(h, fr) for h, fr in PROFILE]
+    out = sum(h * fr * P_LED for h, fr in pts)
+    inp = sum(h * fr * P_LED / fn(fr) for h, fr in pts)
+    return out / inp, inp
 
-print("\n  Charger, IR2104 driving Q3/Q4 (sync buck, 100 kHz)")
+
+print("\n  LED driver: shared bridge as a synchronous boost, 47 uH, EG2132")
+for vin in (BAT_V_MIN, BAT_V_NOM, BAT_V_MAX):
+    e, loss, d, iin, di, ival = led_boost(vin, P_LED)
+    print(f"    Vin {vin:4.1f} V  D={d:.3f}  Iin={iin:.2f} A  dI={di:.2f} A  "
+          f"valley {ival:+.2f} A  eff={e*100:.2f} %")
+for frac in (0.5, 0.3):
+    e, loss, d, iin, di, ival = led_boost(BAT_V_NOM, P_LED * frac, vled * 0.97)
+    print(f"    {frac*100:3.0f} % brightness  eff={e*100:.2f} %  (inductor valley {ival:+.2f} A)")
+avg, e_in = night_average(lambda fr: led_boost(BAT_V_NOM, P_LED * fr, vled * (1 if fr == 1 else 0.97))[0])
+print(f"    whole night ({PROFILE}): {avg*100:.1f} %, {e_in:.0f} Wh from the battery")
+e_led, loss_l, *_ = led_boost(BAT_V_NOM, P_LED)
+show("  Loss breakdown, LED driver at 12.8 V, 20 W", loss_l, P_LED, e_led)
+e_worst = led_boost(BAT_V_NOM, P_LED, edge=35e-9, dt=350e-9)[0]
+print(f"  Worst-case EG2132 (minimum drive, 350 ns dead time): {e_worst*100:.2f} %")
+
+print("\n  Charger: shared bridge as a synchronous buck, 47 uH, EG2132")
 for pin in (80, 40, 16):
-    e, l = charger_sc95(pin)
-    print(f"    {pin:3d} W from the panel: {e*100:.2f} %  (loss {sum(l.values()):.2f} W)")
-eff_c2, loss_c2 = charger_sc95(80)
+    e, l, d, iout, di = charger_shared(pin)
+    ew = charger_shared(pin, edge=35e-9, dt=350e-9)[0]
+    print(f"    {pin:3d} W from the panel: {e*100:.2f} %  (worst case {ew*100:.2f} %, ripple {di:.2f} A)")
+eff_c2, loss_c2, *_ = charger_shared(80)
 show("  Loss breakdown, charger at 80 W, 18 V -> 13.6 V", loss_c2, 80, eff_c2)
-print("  Below about 0.2 A charge current, firmware stops switching with IR2104 SD"
-      " (the IR2104 cannot hold Q4 off while Q3 switches).")
+print("  Below about 0.3 A charge current, firmware holds LIN low (asynchronous buck, D2 conducts).")
 
-print("\n  Standby and energy budget, SC95F8523 version")
-p_stby = (I_5V_RAIL + I_78L05_Q + I_DRV_Q) * BAT_V_NOM
+print("\n  Standby and energy budget")
+p_stby = RAIL * BAT_V_NOM
 print(f"    always-on draw: {p_stby*1e3:.0f} mW ({p_stby*24:.1f} Wh/day), "
-      f"of which L78L05 quiescent {I_78L05_Q*BAT_V_NOM*1e3:.0f} mW ({I_78L05_Q*BAT_V_NOM*24:.1f} Wh/day)")
-e_led = sum(h * fr * P_LED for h, fr in PROFILE)
-e_drv = boost_sc95(BAT_V_NOM, P_LED * 0.6, vled)[0]   # includes rail power during the night
+      f"of which L78L05 quiescent {I_78L05_Q*BAT_V_NOM*1e3:.0f} mW")
 night = sum(h for h, _ in PROFILE)
-e_bat = e_led / e_drv + p_stby * (24 - night)
+e_bat = e_in + p_stby * (24 - night)
 print(f"    battery draw per 24 h: {e_bat:.0f} Wh -> autonomy "
       f"{BAT_V_NOM * BAT_AH * DOD / e_bat:.2f} nights")
 
 print("\n  Duty resolution and dithering (32 MHz / 100 kHz = 320 counts)")
-d = 1 - BAT_V_NOM / (vled + 0.48)
+d = 1 - BAT_V_NOM / (vled + 0.06)
 dvdd = BAT_V_NOM / (1 - d) ** 2          # dVout/dD
 r_dyn = LED_N_SERIES * 0.5               # string dynamic resistance, ohm (estimate)
 step_v = dvdd / 320
-print(f"    one count: Vout step {step_v*1e3:.0f} mV -> LED current step "
+print(f"    one count: VBUS step {step_v*1e3:.0f} mV -> LED current step "
       f"{step_v/r_dyn*1e3:.0f} mA without dithering")
 for bits in (4, 6):
     print(f"    {bits}-bit sigma-delta dither: {step_v/r_dyn/2**bits*1e3:.1f} mA effective step")
-cout = 4 * 4.7e-6
-f0 = (1 - d) / (2 * 3.14159 * sqrt(100e-6 * cout))
-print(f"    output LC double pole about {f0/1e3:.1f} kHz; firmware loop 10 kHz, crossover 100-200 Hz")
-print(f"    dither in PWM interrupt at 100 kHz -> 4-bit pattern repeats at >= 6.25 kHz,"
-      f" above the {f0/1e3:.1f} kHz LC pole, so the output filter smooths it")
-dmax = 13.6 / 15.5                        # buck duty at a hot 36-cell panel (Vmp 15.5 V)
-print(f"    charger: hot-panel duty {dmax:.3f} + IR2104 dead time {IR_DT*1e5:.3f}"
-      f" = {dmax + IR_DT*1e5:.3f} of the period on the IN pin; Q4 stays on for "
-      f"{((1 - dmax) * 10e-6 - 2 * IR_DT) * 1e9:.0f} ns per cycle (bootstrap refresh)")
+cbus = 6 * 4.7e-6 * 0.5                  # six 4.7 uF 100 V X7R, about half left at 35 V
+f0 = (1 - d) / (2 * 3.14159 * sqrt(L_SH * cbus))
+print(f"    VBUS LC double pole about {f0/1e3:.1f} kHz (47 uH, ~14 uF effective plus C17); "
+      f"firmware loop 10 kHz, crossover 100-200 Hz")
+dmax = 13.6 / 15.5
+print(f"    charger: hot-panel duty {dmax:.3f}; Q4 stays on about "
+      f"{((1 - dmax) * 10e-6 - 2 * DTIME) * 1e9:.0f} ns per cycle (bootstrap refresh)")
 
 print("\n  ADC (12-bit, 2.048 V internal reference)")
 lsb = 2.048 / 4096
 for name, v in (("Iled full (INA181A1 x20, 0.1 Ohm)", 0.565 * 0.1 * 20),
                 ("Iled 30 %", 0.3 * 0.565 * 0.1 * 20),
                 ("Ichg 5.8 A (INA181A3 x100, 2 mOhm, REF=GND)", 5.8 * 0.002 * 100),
-                ("Ichg 0.2 A switching-stop threshold", 0.2 * 0.002 * 100)):
+                ("Ichg 0.3 A asynchronous threshold", 0.3 * 0.002 * 100)):
     print(f"    {name:<46s} {v:5.3f} V = {v/lsb:5.0f} counts")
 
-print("\n  Fault thresholds from VREF25 (LM4040-2.5) instead of the L78L05 rail")
-for nm, r1, r2, scale, unit in (("REF_A boost switch", 21.0, 1.0, 1 / 0.033, "A"),
-                                ("REF_B LED OVP", 3.01, 10, 22.5, "V"),
+print("\n  Fault thresholds from VREF25 (LM4040-2.5)")
+for nm, r1, r2, scale, unit in (("REF_A LED current", 3.92, 10, 1 / (0.1 * 20), "A"),
+                                ("REF_B VBUS OVP", 3.01, 10, 22.5, "V"),
                                 ("REF_C charge OC", 8.06, 10, 1 / (0.002 * 100), "A"),
                                 ("REF_D battery OV", 6.81, 10, 10.1, "V")):
     ref = 2.5 * r2 / (r1 + r2)
     lo, hi = ref * 0.98 * scale, ref * 1.02 * scale          # 0.5 % ref + 1 % resistors, rough
     print(f"    {nm:<20s} {ref:.4f} V -> {ref*scale:5.2f} {unit} "
           f"(about {lo:.2f}-{hi:.2f} {unit})")
-print(f"    same battery OV divider fed from 5 V +/-5 %: "
-      f"{1.484*0.95*10.1:.2f}-{1.484*1.05*10.1:.2f} V (low end is below the 14.4 V charge voltage)")
 
 print("\n  Chain efficiency, SC95F8523 version")
-for label, e in (("async boost", e_async), ("sync boost", e_sync)):
-    print(f"    {label}: battery->LED {e*100:.1f} %, panel->LED incl. battery "
-          f"{0.99*eff_c2*BAT_ROUNDTRIP*e*100:.1f} %")
+print(f"    battery->LED {e_led*100:.1f} % (whole night {avg*100:.1f} %), "
+      f"panel->battery {0.99*eff_c2*100:.1f} %, "
+      f"panel->LED incl. battery {0.99*eff_c2*BAT_ROUNDTRIP*e_led*100:.1f} %")

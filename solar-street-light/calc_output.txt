@@ -80,86 +80,78 @@ CHARGER PWM RESOLUTION (firmware duty control)
   at D=0.85: panel voltage step 59 mV
 
 ################################################################
-SC95F8523 VERSION: both converters at 100 kHz (shared PWM period)
+SC95F8523 VERSION: one EG2132 half-bridge shared by charger and LED driver, 100 kHz
 
-  Boost, asynchronous (UCC27511 + D1)
-    Vin 11.2 V  D=0.688  Ipk=2.25 A  dI=0.77 A  eff=95.80 %
-    Vin 12.8 V  D=0.643  Ipk=2.04 A  dI=0.82 A  eff=96.03 %
-    Vin 14.4 V  D=0.599  Ipk=1.88 A  dI=0.86 A  eff=96.16 %
-     50 % brightness  eff=95.12 %
-     30 % brightness  eff=93.51 %
+  LED driver: shared bridge as a synchronous boost, 47 uH, EG2132
+    Vin 11.2 V  D=0.684  Iin=1.84 A  dI=1.63 A  valley +1.03 A  eff=96.96 %
+    Vin 12.8 V  D=0.639  Iin=1.61 A  dI=1.74 A  valley +0.74 A  eff=97.00 %
+    Vin 14.4 V  D=0.594  Iin=1.43 A  dI=1.82 A  valley +0.52 A  eff=96.99 %
+     50 % brightness  eff=95.68 %  (inductor valley -0.04 A)
+     30 % brightness  eff=93.58 %  (inductor valley -0.35 A)
+    whole night ([(4, 1.0), (2, 0.5), (6, 0.3)]): 95.9 %, 142 Wh from the battery
 
-  Boost, synchronous (Q6 + second IR2104)
-    Vin 11.2 V  D=0.684  Ipk=2.27 A  dI=0.77 A  eff=94.82 %
-    Vin 12.8 V  D=0.639  Ipk=2.05 A  dI=0.82 A  eff=95.29 %
-    Vin 14.4 V  D=0.594  Ipk=1.88 A  dI=0.86 A  eff=95.59 %
-     50 % brightness  eff=94.34 %
-     30 % brightness  eff=92.55 %
+  Loss breakdown, LED driver at 12.8 V, 20 W
+  L2 copper (18 mOhm)                         51.2 mW
+  L2 core                                     92.2 mW
+  Q4 conduction                               12.7 mW
+  Q3 conduction                                7.2 mW
+  Q4 switching (25 ns edges)                  71.4 mW
+  Coss Q3+Q4+D1 (600 pF)                      37.7 mW
+  D1 during 2 x 250 ns dead time              36.2 mW
+  gate drive (2 x 30 nC at battery V)         76.8 mW
+  R12 shunt + F1                              16.1 mW
+  LED sense R14 (0.1 Ohm)                     31.9 mW
+  LED disconnect Q2                            6.4 mW
+  5 V rail + L78L05 + EG2132                 148.5 mW
+  caps ESR + PCB copper                       30.0 mW
+  TOTAL                                      618.4 mW
+  efficiency 97.00 %
+  Worst-case EG2132 (minimum drive, 350 ns dead time): 96.80 %
 
-  Loss breakdown, async boost at 12.8 V, 20 W
-  inductor DCR (40 mOhm)                     108.1 mW
-  inductor core                               60.0 mW
-  Q1 conduction (14 mOhm hot)                 23.8 mW
-  Q1 switching (edges 20 ns)                  58.4 mW
-  Q1 Coss (300 pF)                            19.3 mW
-  gate drive (25 nC at VDRV = battery)        32.0 mW
-  LED sense resistor (0.1 Ohm)                31.9 mW
-  switch sense, fault only (33 mOhm)          56.2 mW
-  LED disconnect FET (20 mOhm)                 6.4 mW
-  5 V rail: loads 7 mA + L78L05 4.5 mA       147.2 mW
-  gate drivers idle                           10.2 mW
-  caps ESR + PCB copper                       35.0 mW
-  Schottky diode D1                          237.3 mW
-  TOTAL                                      825.9 mW
-  efficiency 96.03 %
-  With IR2104 edges and dead time the synchronous boost is not better than D1, so keep the asynchronous boost.
-
-  Charger, IR2104 driving Q3/Q4 (sync buck, 100 kHz)
-     80 W from the panel: 97.41 %  (loss 2.07 W)
-     40 W from the panel: 97.37 %  (loss 1.05 W)
-     16 W from the panel: 96.10 %  (loss 0.62 W)
+  Charger: shared bridge as a synchronous buck, 47 uH, EG2132
+     80 W from the panel: 97.97 %  (worst case 97.84 %, ripple 0.71 A)
+     40 W from the panel: 98.09 %  (worst case 97.97 %, ripple 0.71 A)
+     16 W from the panel: 97.01 %  (worst case 96.88 %, ripple 0.71 A)
 
   Loss breakdown, charger at 80 W, 18 V -> 13.6 V
-  high-side FET conduction (7 mOhm hot)      177.4 mW
-  low-side FET conduction (7 mOhm hot)        57.4 mW
-  inductor DCR (12 mOhm)                     404.8 mW
-  inductor core                              120.0 mW
-  charge sense shunt (2 mOhm)                 67.1 mW
-  ideal-diode FET (4 mOhm)                    79.0 mW
+  L2 copper (18 mOhm)                        598.6 mW
+  L2 core                                     88.3 mW
+  Q3 conduction                              175.9 mW
+  Q4 conduction                               56.9 mW
+  Q3 switching (25 ns edges)                 129.7 mW
+  Coss Q3+Q4+D1 (600 pF)                       9.7 mW
+  D2 during 2 x 250 ns dead time             129.7 mW
+  gate drive (2 x 30 nC at battery V)         81.6 mW
+  charge shunt R12 (2 mOhm)                   66.4 mW
+  ideal-diode Q5 (4 mOhm)                     79.0 mW
+  5 V rail + L78L05 + EG2132                 157.8 mW
   caps ESR + PCB copper                       50.0 mW
-  Q3 switching (IR2104 edges 115 ns)         599.4 mW
-  D2 during 2 x 520 ns dead time             271.0 mW
-  gate drive (2 x 30 nC at VDRV)              81.6 mW
-  5 V rail + L78L05 + drivers idle           167.3 mW
-  TOTAL                                     2074.9 mW
-  efficiency 97.41 %
-  Below about 0.2 A charge current, firmware stops switching with IR2104 SD (the IR2104 cannot hold Q4 off while Q3 switches).
+  TOTAL                                     1623.5 mW
+  efficiency 97.97 %
+  Below about 0.3 A charge current, firmware holds LIN low (asynchronous buck, D2 conducts).
 
-  Standby and energy budget, SC95F8523 version
-    always-on draw: 157 mW (3.8 Wh/day), of which L78L05 quiescent 58 mW (1.4 Wh/day)
-    battery draw per 24 h: 144 Wh -> autonomy 2.40 nights
+  Standby and energy budget
+    always-on draw: 148 mW (3.6 Wh/day), of which L78L05 quiescent 58 mW
+    battery draw per 24 h: 144 Wh -> autonomy 2.41 nights
 
   Duty resolution and dithering (32 MHz / 100 kHz = 320 counts)
-    one count: Vout step 314 mV -> LED current step 52 mA without dithering
-    4-bit sigma-delta dither: 3.3 mA effective step
+    one count: VBUS step 307 mV -> LED current step 51 mA without dithering
+    4-bit sigma-delta dither: 3.2 mA effective step
     6-bit sigma-delta dither: 0.8 mA effective step
-    output LC double pole about 1.3 kHz; firmware loop 10 kHz, crossover 100-200 Hz
-    dither in PWM interrupt at 100 kHz -> 4-bit pattern repeats at >= 6.25 kHz, above the 1.3 kHz LC pole, so the output filter smooths it
-    charger: hot-panel duty 0.877 + IR2104 dead time 0.052 = 0.929 of the period on the IN pin; Q4 stays on for 186 ns per cycle (bootstrap refresh)
+    VBUS LC double pole about 2.2 kHz (47 uH, ~14 uF effective plus C17); firmware loop 10 kHz, crossover 100-200 Hz
+    charger: hot-panel duty 0.877; Q4 stays on about 726 ns per cycle (bootstrap refresh)
 
   ADC (12-bit, 2.048 V internal reference)
     Iled full (INA181A1 x20, 0.1 Ohm)              1.130 V =  2260 counts
     Iled 30 %                                      0.339 V =   678 counts
     Ichg 5.8 A (INA181A3 x100, 2 mOhm, REF=GND)    1.160 V =  2320 counts
-    Ichg 0.2 A switching-stop threshold            0.040 V =    80 counts
+    Ichg 0.3 A asynchronous threshold              0.060 V =   120 counts
 
-  Fault thresholds from VREF25 (LM4040-2.5) instead of the L78L05 rail
-    REF_A boost switch   0.1136 V ->  3.44 A (about 3.37-3.51 A)
-    REF_B LED OVP        1.9216 V -> 43.24 V (about 42.37-44.10 V)
+  Fault thresholds from VREF25 (LM4040-2.5)
+    REF_A LED current    1.7960 V ->  0.90 A (about 0.88-0.92 A)
+    REF_B VBUS OVP       1.9216 V -> 43.24 V (about 42.37-44.10 V)
     REF_C charge OC      1.3843 V ->  6.92 A (about 6.78-7.06 A)
     REF_D battery OV     1.4872 V -> 15.02 V (about 14.72-15.32 V)
-    same battery OV divider fed from 5 V +/-5 %: 14.24-15.74 V (low end is below the 14.4 V charge voltage)
 
   Chain efficiency, SC95F8523 version
-    async boost: battery->LED 96.0 %, panel->LED incl. battery 88.9 %
-    sync boost: battery->LED 95.3 %, panel->LED incl. battery 88.2 %
+    battery->LED 97.0 % (whole night 95.9 %), panel->battery 97.0 %, panel->LED incl. battery 90.3 %

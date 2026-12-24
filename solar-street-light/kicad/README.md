@@ -7,10 +7,10 @@ PDF export of all five pages.
 | Sheet | File | Contents |
 |---|---|---|
 | Root | `solar_light.kicad_sch` | Sheet index |
-| 1 | `charger.kicad_sch` | MPPT charger power stage (sync buck, ideal diode, shunt, battery) |
-| 2 | `led_driver.kicad_sch` | Boost LED driver, LED disconnect, LED string |
+| 1 | `charger.kicad_sch` | Shared power stage: one half-bridge and inductor, MPPT buck by day, LED boost by night |
+| 2 | `led_driver.kicad_sch` | LED output: string on VBUS, disconnect FET, current sense resistor |
 | 3 | `controller.kicad_sch` | SC95F8523, gate-drive supply (VDRV), L78L05 5 V rail, crystal, NTCs, connectors |
-| 4 | `drivers.kicad_sch` | IR2104, UCC27511, INA181 x2, LM4040 reference, LM2901 fault comparators |
+| 4 | `drivers.kicad_sch` | EG2132 gate driver, INA181 x2, LM4040 reference, LM2901 fault comparators |
 
 ## How it is built
 
@@ -34,18 +34,18 @@ changes will be overwritten the next time it runs.
 ## Symbols
 
 Library symbols (with their pin numbers) come from the KiCad 7 symbol library:
-IR2104, UCC27511ADBV, INA181, LM2901, LM74700, L78L05, LM4040-2.5, and the
-passive parts. Two symbols are custom, in `solar_light.kicad_sym` (registered
-in `sym-lib-table`):
+INA181, LM2901, LM74700, L78L05, LM4040-2.5, and the passive parts. Three
+symbols are custom, in `solar_light.kicad_sym` (registered in `sym-lib-table`):
 
 - **SC95F8523**: pins from the SinOne datasheet V0.3, 28-pin package.
+- **EG2132**: pins from the EGmicro datasheet V1.1 (1 VCC, 2 HIN, 3 LIN, 4 GND, 5 LO, 6 VS, 7 HO, 8 VB).
 - **BMS_4S**: placeholder for the off-board battery management board.
 
 ## Before layout
 
-- **No footprint yet**: Q1, Q3, Q4, Q5 (power MOSFETs), L1, L2 (inductors) and
-  F1, F2 (fuses). Pick the exact parts, then assign footprints. The KiCad MOSFET
-  symbol is G-D-S = 1-2-3; check that against the footprint's pad numbers.
+- **No footprint yet**: Q3, Q4, Q5 (power MOSFETs), L2 (inductor) and F1 (fuse).
+  Pick the exact parts, then assign footprints. The KiCad MOSFET symbol is
+  G-D-S = 1-2-3; check that against the footprint's pad numbers.
 - **Q2** has a SOT-23 footprint, which assumes the part's pinout is G-S-D = 1-2-3.
   Check it against the part you choose.
 - **SC95F8523 footprint** is SOIC-28W (7.5 mm body). Confirm the SOP28 body width

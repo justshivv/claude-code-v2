@@ -7,7 +7,7 @@ data. The script writes:
   solar_light.kicad_pro / .kicad_sch (root)   project and root sheet
   charger.kicad_sch, led_driver.kicad_sch,     the four sub-sheets
   controller.kicad_sch, drivers.kicad_sch
-  solar_light.kicad_sym + sym-lib-table        custom symbols (SC95F8523, BMS)
+  solar_light.kicad_sym + sym-lib-table        custom symbols (SC95F8523, EG2132, BMS)
 
 Connections are made with a short wire from each pin to a global label or
 a power symbol, so the netlist is exactly the PIN->NET table below.
@@ -111,7 +111,7 @@ def FLAG(ref, x, y, net, rot=0):
 
 
 # ---------------------------------------------------------------------------
-# Sheet 1: MPPT charger power stage
+# Sheet 1: shared power stage (MPPT buck by day, LED boost by night)
 # ---------------------------------------------------------------------------
 def divider(rt, rb, cc, vt, vb, x, y, top, mid, cval='100n'):
     """Top resistor, bottom resistor and filter cap on the mid node."""
@@ -128,21 +128,22 @@ S1 = [
     Comp('D3', 'Device:D_TVS', 'SMBJ28CA', 86.36, 90.17, 90, {'1': 'GND', '2': 'VPV'}, D_SMB,
          refpos=((88.9, 88.9), (88.9, 91.44))),
     *divider('R1', 'R2', 'C20', '200k', '10k', 111.76, 76.2, 'VPV', 'VPV_SNS'),
-    NMOS('Q5', '60V 4mOhm', 160.02, 63.5, 'Q5_G', 'VIN_BUCK', 'VPV', rot=270,
+    NMOS('Q5', '60V 4mOhm', 160.02, 63.5, 'Q5_G', 'VBUS', 'VPV', rot=270,
          refpos=((166.37, 69.85), (166.37, 72.39))),
     Comp('U3', 'Power_Management:LM74700', 'LM74700-Q1', 162.56, 104.14, 0,
-         {'1': 'U3_VCAP', '2': 'GND', '3': 'VPV', '4': 'VIN_BUCK', '5': 'Q5_G', '6': 'VPV'},
+         {'1': 'U3_VCAP', '2': 'GND', '3': 'VPV', '4': 'VBUS', '5': 'Q5_G', '6': 'VPV'},
          'Package_TO_SOT_SMD:SOT-23-6', refpos=((172.72, 102.87), (172.72, 105.41))),
     C('C2', '100n', 139.7, 134.62, 'U3_VCAP', 'VPV', rot=90),
-    C('C3', '10u 50V', 195.58, 96.52, 'VIN_BUCK', 'GND', fp=C1210),
-    C('C7', '10u 50V', 210.82, 96.52, 'VIN_BUCK', 'GND', fp=C1210),
-    C('C8', '10u 50V', 226.06, 96.52, 'VIN_BUCK', 'GND', fp=C1210),
-    C('C9', '10u 50V', 241.3, 96.52, 'VIN_BUCK', 'GND', fp=C1210),
-    NMOS('Q3', '60V 5mOhm', 271.78, 76.2, 'HO', 'VIN_BUCK', 'SW_C'),
+    C('C3', '4.7u 100V', 195.58, 96.52, 'VBUS', 'GND', fp=C1210),
+    C('C7', '4.7u 100V', 213.36, 96.52, 'VBUS', 'GND', fp=C1210),
+    C('C8', '4.7u 100V', 231.14, 96.52, 'VBUS', 'GND', fp=C1210),
+    NMOS('Q3', '60V 5mOhm', 271.78, 76.2, 'HO', 'VBUS', 'SW_C'),
     NMOS('Q4', '60V 5mOhm', 271.78, 124.46, 'LO', 'SW_C', 'GND'),
+    Comp('D1', 'Device:D_Schottky', '60V 3A', 304.8, 76.2, 270,
+         {'1': 'VBUS', '2': 'SW_C'}, D_SMC, refpos=((307.34, 74.93), (307.34, 77.47))),
     Comp('D2', 'Device:D_Schottky', '60V 5A', 304.8, 124.46, 270,
          {'1': 'SW_C', '2': 'GND'}, D_SMC, refpos=((307.34, 123.19), (307.34, 125.73))),
-    Comp('L2', 'Device:L', '22uH 9A', 337.82, 96.52, 90, {'1': 'SW_C', '2': 'VCHG'}),
+    Comp('L2', 'Device:L', '47uH 8A', 337.82, 99.06, 90, {'1': 'SW_C', '2': 'VCHG'}),
     C('C12', '22u 25V', 35.56, 175.26, 'VCHG', 'GND', fp=C1210),
     C('C13', '22u 25V', 50.8, 175.26, 'VCHG', 'GND', fp=C1210),
     CP('C14', '220u 25V', 66.04, 175.26, 'VCHG', 'GND', fp=CP8),
@@ -157,75 +158,61 @@ S1 = [
          {'1': 'VBAT', '2': '~'}, board=False),
     Comp('BMS1', 'solar_light:BMS_4S', 'BMS 4S >=10A', 279.4, 176.53, 0,
          {'1': '~', '2': 'GND'}, board=False, refpos=((285.75, 175.26), (285.75, 177.8))),
+    C('C9', '4.7u 100V', 320.04, 175.26, 'VBUS', 'GND', fp=C1210),
+    C('C18', '4.7u 100V', 337.82, 175.26, 'VBUS', 'GND', fp=C1210),
+    C('C19', '4.7u 100V', 355.6, 175.26, 'VBUS', 'GND', fp=C1210),
+    CP('C17', '47u 63V', 373.38, 175.26, 'VBUS', 'GND', fp=CP8),
+    *divider('R5', 'R6', 'C24', '430k', '20k', 387.35, 152.4, 'VBUS', 'VBUS_SNS'),
 ]
 S1_NOTES = [
-    (25.4, 30.48, 'Sheet 1: MPPT charger power stage. Synchronous buck, 100 kHz, '
-     'driven by U4 (sheet 4) from PWM0/PWM1.', 2.0),
+    (25.4, 30.48, 'Sheet 1: shared power stage. One half-bridge (Q3/Q4, U4 EG2132 on sheet 4) and one inductor (L2).\n'
+     'Day: synchronous buck VBUS (panel) -> battery, MPPT.  Night: the same bridge runs as a synchronous boost '
+     'battery -> VBUS, which feeds the LED string (sheet 2).', 1.8),
+    (304.8, 144.78, 'VBUS bus capacitors: C3, C7, C8, C9, C18, C19, C17', 1.27),
     (25.4, 210.82,
      'Notes\n'
-     '- PV1: 80 W mono panel, Vmp 18-20 V, Voc <= 23 V. Off-board, connects through J1.\n'
-     '- Q3, Q4, Q5: 60 V N-MOSFET, Rds(on) <= 5 mOhm (Q5 <= 4 mOhm), Qg <= 30 nC. '
-     'L2: 22 uH, Isat >= 9 A, DCR <= 12 mOhm. F1: 10 A.\n'
-     '   These five have no footprint yet: choose the exact part and assign it.\n'
-     '- Everything on VPV / VIN_BUCK / SW_C is rated 60 V or more. C3, C7-C9 are X7R.\n'
-     '- Q5 + U3 block reverse polarity and night-time back-feed through Q3\'s body diode.\n'
-     '- D2 carries the inductor current during the 125 ns dead time.\n'
-     '- R12 is a Kelvin shunt: route VCHG and VCHG_SH to U5 as a tight pair from the pads.\n'
-     '- Hot loop C3/C7-C9 -> Q3 -> Q4 must be as small as possible.\n'
+     '- PV1: 80 W mono panel, Vmp 18-20 V, Voc <= 23 V (36 cells). Off-board, connects through J1. Panel Voc must stay '
+     'below the LED string\'s turn-on voltage (about 30 V): no 72-cell panels.\n'
+     '- Q3, Q4, Q5: 60 V N-MOSFET, Rds(on) <= 5 mOhm (Q5 <= 4 mOhm), Qg <= 30 nC. L2: 47 uH, Isat >= 8 A, DCR <= 18 mOhm '
+     '(shared by both modes). F1: 10 A. These five have no footprint yet.\n'
+     '- Q5 + U3 block reverse polarity, and at night stop the boosted VBUS (about 35 V) from reaching the panel.\n'
+     '- D2 (across Q4) carries the current in the buck dead time; D1 (across Q3) in the boost dead time.\n'
+     '- Everything on VPV / VBUS / SW_C is rated 60 V or more; bus capacitors are 100 V X7R plus a 63 V polymer.\n'
+     '- R5/R6: ADC reading of VBUS (panel voltage by day, LED voltage at night) and the 43.2 V over-voltage trip.\n'
+     '- R12 is a Kelvin shunt: route VCHG and VCHG_SH to U5 as a tight pair. Hot loop C3/C7/C8 -> Q3 -> Q4 as small as possible.\n'
      '- BT1 (LiFePO4 4S5P, 12.8 V 30 Ah) and BMS1 are off-board; they connect through J2.', 1.5),
 ]
 
 # ---------------------------------------------------------------------------
-# Sheet 2: LED boost power stage
+# Sheet 2: LED output (string on VBUS, disconnect and current sense)
 # ---------------------------------------------------------------------------
 S2 = [
-    Comp('F2', 'Device:Fuse', '5A', 30.48, 76.2, 90, {'1': 'VBAT', '2': 'VBAT_F2'}),
-    C('C15', '10u 25V', 55.88, 96.52, 'VBAT_F2', 'GND', fp=C1210),
-    C('C16', '10u 25V', 71.12, 96.52, 'VBAT_F2', 'GND', fp=C1210),
-    CP('C17', '100u 25V', 86.36, 96.52, 'VBAT_F2', 'GND', fp=CP63),
-    Comp('L1', 'Device:L', '100uH 3.5A', 114.3, 76.2, 90, {'1': 'VBAT_F2', '2': 'SW_B'}),
-    NMOS('Q1', '60V 10mOhm', 142.24, 99.06, 'GATE_B', 'SW_B', 'ISW'),
-    R('R13', '33m 1%', 144.78, 134.62, 'ISW', 'GND', fp=R1206),
-    Comp('D1', 'Device:D_Schottky', '60V 3-5A', 172.72, 76.2, 180,
-         {'1': 'VLED', '2': 'SW_B'}, D_SMC, refpos=((167.64, 71.12), (167.64, 81.28))),
-    C('C18', '4.7u 100V', 200.66, 96.52, 'VLED', 'GND', fp=C1210),
-    C('C19', '4.7u 100V', 215.9, 96.52, 'VLED', 'GND', fp=C1210),
-    C('C22', '4.7u 100V', 231.14, 96.52, 'VLED', 'GND', fp=C1210),
-    C('C23', '4.7u 100V', 246.38, 96.52, 'VLED', 'GND', fp=C1210),
-    *divider('R5', 'R6', 'C24', '430k', '20k', 271.78, 76.2, 'VLED', 'VLED_SNS'),
-    Comp('J6', 'Connector_Generic:Conn_01x02', 'LED STRING', 317.5, 96.52, 0,
-         {'1': 'VLED', '2': 'LED_K'}, TB2, refpos=((314.96, 90.17), (314.96, 104.14))),
-    R('R21', '100', 337.82, 99.06, 'LED_EN', 'Q2_G', rot=90),
-    R('R22', '100k', 350.52, 119.38, 'Q2_G', 'GND'),
-    NMOS('Q2', '60V 20mOhm LL', 373.38, 99.06, 'Q2_G', 'LED_K', 'ILED_P', fp=SOT23),
-    R('R14', '0.1 1%', 375.92, 134.62, 'ILED_P', 'GND', fp=R1206),
+    Comp('J6', 'Connector_Generic:Conn_01x02', 'LED STRING', 76.2, 96.52, 0,
+         {'1': 'VBUS', '2': 'LED_K'}, TB2, refpos=((73.66, 90.17), (73.66, 104.14))),
+    R('R21', '100', 101.6, 99.06, 'LED_EN', 'Q2_G', rot=90),
+    R('R22', '100k', 114.3, 119.38, 'Q2_G', 'GND'),
+    NMOS('Q2', '60V 20mOhm LL', 137.16, 99.06, 'Q2_G', 'LED_K', 'ILED_P', fp=SOT23),
+    R('R14', '0.1 1%', 139.7, 134.62, 'ILED_P', 'GND', fp=R1206),
 ]
 # 12 LEDs in series on the LED board (off-board), pins touching end to end
 for i in range(12):
     x = 63.5 + i * 7.62
     S2.append(Comp(f'D{4 + i}', 'Device:LED', '12x 3535 LED, 0.565 A' if i == 0 else '3535',
                    x, 172.72, 180,
-                   {'2': 'VLED' if i == 0 else '~', '1': 'LED_K' if i == 11 else '~'},
+                   {'2': 'VBUS' if i == 0 else '~', '1': 'LED_K' if i == 11 else '~'},
                    board=False, refpos=((x - 1.905, 167.64), (63.5 - 3.81, 179.07)),
                    desc='hideval' if i else None))
 S2_NOTES = [
-    (25.4, 30.48, 'Sheet 2: LED driver power stage. Boost, 100 kHz, gate from U7 '
-     '(sheet 4) on PWM2. 12 LEDs in series, 35.4 V at 0.565 A = 20 W.', 2.0),
+    (25.4, 30.48, 'Sheet 2: LED output. The string runs from VBUS, which the shared bridge (sheet 1) boosts to '
+     'about 35.4 V at night. 12 LEDs, 0.565 A = 20 W.', 2.0),
     (25.4, 154.94, 'LED board (off-board, excluded from PCB): D4-D15 in series '
-     'between J6 pin 1 (VLED) and J6 pin 2 (LED_K). NTC2 for the LED board is on sheet 3.', 1.5),
+     'between J6 pin 1 (VBUS) and J6 pin 2 (LED_K). NTC2 for the LED board is on sheet 3.', 1.5),
     (25.4, 200.66,
      'Notes\n'
-     '- Q1: 60 V N-MOSFET, Rds(on) <= 10 mOhm, Qg <= 25 nC. L1: 100 uH, Isat >= 3.5 A, DCR <= 40 mOhm. '
-     'F2: 5 A. These three have no footprint yet.\n'
+     '- By day VBUS is the panel voltage (<= 23 V), below the string\'s turn-on voltage, and Q2 is off.\n'
      '- Q2: logic-level 60 V N-MOSFET, Rds(on) <= 20 mOhm at 4.5 V (SOT-23 footprint assumes G-S-D = 1-2-3; check the part).\n'
-     '- F2 protects against a shorted LED string: a boost has a DC path from input to output.\n'
-     '- Hot loop Q1 -> D1 -> C18/C19/C22/C23 -> R13 must be as small as possible.\n'
-     '- R13 feeds only the over-current comparator (sheet 4). LED current is regulated in firmware '
-     'from R14 through U6.\n'
-     '- R14: Kelvin connect ILED_P and the R14 ground pad to U6 IN+ / IN-.\n'
-     '- R5/R6: ADC reading of the LED voltage and the 43.3 V over-voltage trip.\n'
-     '- Optional synchronous boost: Q6 (60 V, <=14 mOhm) across D1, gate from PWM3 through a '
-     'second IR2104 (its LO/HO pair gives the dead time); keep D1 across Q6.', 1.5),
+     '- Q2 opens the string on a short or at dusk/dawn changeover. U2A (sheet 4) trips FLT above 0.9 A of LED current.\n'
+     '- LED current is regulated in firmware from R14 through U6. Kelvin connect ILED_P and the R14 ground pad to U6.', 1.5),
 ]
 
 # ---------------------------------------------------------------------------
@@ -233,10 +220,11 @@ S2_NOTES = [
 # ---------------------------------------------------------------------------
 U1_PINS = {'1': '+5V', '2': NC, '3': 'GND', '4': 'XIN', '5': 'XOUT', '6': 'RST',
            '7': 'TCK', '8': 'TDIO', '9': 'PIR_IN', '10': 'LED_EN', '11': NC,
-           '12': 'NTC_LED', '13': 'NTC_BAT', '14': 'VLED_SNS', '15': 'ILED',
+           '12': 'NTC_LED', '13': 'NTC_BAT', '14': 'VBUS_SNS', '15': 'ILED',
            '16': 'ICHG', '17': 'VBAT_SNS', '18': 'VPV_SNS', '19': 'RXD', '20': 'TXD',
-           '21': NC, '22': NC, '23': NC, '24': 'FLT', '25': NC, '26': 'IN_B',
-           '27': 'BUCK_SD', '28': 'BUCK_IN'}
+           '21': NC, '22': NC, '23': NC, '24': 'FLT', '25': NC, '26': NC,
+           '27': 'LI', '28': 'HI'}
+
 S3 = [
     Comp('U1', 'solar_light:SC95F8523', 'SC95F8523 (SOP28)', 101.6, 104.14, 0, U1_PINS, SOIC28W,
          refpos=((76.2, 82.55), (76.2, 125.73))),
@@ -247,7 +235,7 @@ S3 = [
          refpos=((99.06, 166.37), (96.52, 177.8))),
     C('C25', '12p', 86.36, 200.66, 'XIN', 'GND'),
     C('C26', '12p', 116.84, 200.66, 'XOUT', 'GND'),
-    # gate-drive supply: battery through an RC filter (IR2104 needs 10-20 V)
+    # gate-drive supply: battery through an RC filter (EG2132 VCC 9-20 V)
     R('R47', '10', 205.74, 66.04, 'VBAT', 'VDRV', rot=90, fp=R0603),
     C('C49', '10u 25V', 223.52, 78.74, 'VDRV', 'GND', fp=C1206),
     C('C50', '100n', 238.76, 78.74, 'VDRV', 'GND'),
@@ -287,14 +275,14 @@ S3_NOTES = [
     (25.4, 30.48, 'Sheet 3: SC95F8523 controller, supplies and connectors. '
      'Pin numbers: SOP28/TSSOP28 (SinOne datasheet V0.3).', 2.0),
     (172.72, 40.64, 'Gate-drive supply VDRV = battery (11.2-14.6 V) through R47/C49.\n'
-     'IR2104 needs 10-20 V on VCC (UVLO about 8-9.8 V), so no regulator.', 1.5),
+     'EG2132 VCC range is 9-20 V (UVLO 7.1 V on, 6.8 V off), so no regulator.', 1.5),
     (172.72, 116.84, '5 V logic rail, always on. L78L05: about 3-6 mA quiescent, +/-5 %.\n'
      'ADC uses the internal 2.048 V reference; fault thresholds use U10 (sheet 4).', 1.5),
     (320.04, 137.16, 'NTC inputs: 100k pull-up, 10k B3950 NTC (off-board),\n'
      '12-bit ADC with 2.048 V reference.', 1.5),
     (25.4, 238.76,
      'Notes\n'
-     '- Unused pins P1.0, P1.6, P0.5, P0.6, P0.7 and PWM3: set as outputs driven low in firmware.\n'
+     '- Unused pins P1.0, P1.6, P0.5, P0.6, P0.7, PWM2 and PWM3: set as outputs driven low in firmware.\n'
      '- NTC readings scale with the 5 V rail: correct them with the internal 1/4 VDD ADC channel.\n'
      '- C25/C26: use the load capacitance from the crystal datasheet (typ. 10-15 pF).\n'
      '- Every ADC divider has 100 nF at the divider. Analog ground (dividers, NTCs, U5/U6) joins '
@@ -303,14 +291,14 @@ S3_NOTES = [
 ]
 
 # ---------------------------------------------------------------------------
-# Sheet 4: gate drivers, current sense, fault comparators
+# Sheet 4: gate driver, current sense, fault comparators
 # ---------------------------------------------------------------------------
 S4 = [
-    Comp('U4', 'Driver_FET:IR2104', 'IR2104S', 76.2, 76.2, 0,
-         {'1': 'VDRV', '2': 'BUCK_IN', '3': 'BUCK_SD', '4': 'GND', '5': 'LO_DRV', '6': 'SW_C',
-          '7': 'HO_DRV', '8': 'HB'}, SOIC8),
-    R('R29', '10k', 35.56, 106.68, 'BUCK_IN', 'GND'),
-    R('R30', '10k', 48.26, 106.68, 'BUCK_SD', 'GND'),
+    Comp('U4', 'solar_light:EG2132', 'EG2132', 76.2, 76.2, 0,
+         {'1': 'VDRV', '2': 'HI', '3': 'LI', '4': 'GND', '5': 'LO_DRV', '6': 'SW_C',
+          '7': 'HO_DRV', '8': 'HB'}, SOIC8, refpos=((68.58, 66.04), (68.58, 86.36))),
+    R('R29', '10k', 35.56, 106.68, 'HI', 'GND'),
+    R('R30', '10k', 48.26, 106.68, 'LI', 'GND'),
     C('C34', '1u 25V', 30.48, 50.8, 'VDRV', 'GND', fp=C1206),
     C('C35', '100n', 45.72, 50.8, 'VDRV', 'GND'),
     Comp('D16', 'Device:D', 'ES1D (bootstrap)', 132.08, 50.8, 0, {'1': 'HB', '2': 'VDRV'},
@@ -318,14 +306,6 @@ S4 = [
     R('R31', '2.2', 127.0, 71.12, 'HO_DRV', 'HO', rot=90),
     R('R32', '2.2', 127.0, 96.52, 'LO_DRV', 'LO', rot=90),
     C('C36', '100n 25V', 152.4, 81.28, 'HB', 'SW_C'),
-    Comp('U7', 'Driver_FET:UCC27511ADBV', 'UCC27511ADBV', 76.2, 152.4, 0,
-         {'1': 'VDRV', '2': 'OUTH_B', '3': 'OUTL_B', '4': 'GND', '5': 'GND', '6': 'IN_B'},
-         'Package_TO_SOT_SMD:SOT-23-6', refpos=((88.9, 140.97), (88.9, 165.1))),
-    R('R33', '10k', 45.72, 172.72, 'IN_B', 'GND'),
-    C('C37', '1u 25V', 30.48, 139.7, 'VDRV', 'GND', fp=C1206),
-    C('C38', '100n', 45.72, 139.7, 'VDRV', 'GND'),
-    R('R34', '4.7', 127.0, 142.24, 'OUTH_B', 'GATE_B', rot=90),
-    R('R35', '2.2', 127.0, 165.1, 'OUTL_B', 'GATE_B', rot=90),
     # current sense
     Comp('U5', 'Amplifier_Current:INA181', 'INA181A3', 205.74, 71.12, 0,
          {'1': 'U5_OUT', '2': 'GND', '3': 'VCHG', '4': 'VCHG_SH', '5': 'GND', '6': '+5V'},
@@ -341,9 +321,9 @@ S4 = [
     C('C42', '100n', 180.34, 114.3, '+5V', 'GND'),
     # comparators: signal on -, threshold on +, open-collector outputs to FLT
     Comp('U2', 'Comparator:LM2901', 'LM2901', 50.8, 205.74, 0,
-         {'4': 'ISW_F', '5': 'REF_A', '2': 'FLT'}, SOIC14, unit=1),
+         {'4': 'ILED', '5': 'REF_A', '2': 'FLT'}, SOIC14, unit=1),
     Comp('U2', 'Comparator:LM2901', 'LM2901', 116.84, 205.74, 0,
-         {'6': 'VLED_SNS', '7': 'REF_B', '1': 'FLT'}, SOIC14, unit=2),
+         {'6': 'VBUS_SNS', '7': 'REF_B', '1': 'FLT'}, SOIC14, unit=2),
     Comp('U2', 'Comparator:LM2901', 'LM2901', 182.88, 205.74, 0,
          {'10': 'ICHG', '11': 'REF_C', '13': 'FLT'}, SOIC14, unit=3),
     Comp('U2', 'Comparator:LM2901', 'LM2901', 248.92, 205.74, 0,
@@ -352,46 +332,44 @@ S4 = [
          {'3': '+5V', '12': 'GND'}, SOIC14, unit=5, refpos=((299.72, 203.2), (299.72, 208.28))),
     C('C43', '100n', 314.96, 205.74, '+5V', 'GND'),
     R('R20', '4.7k', 330.2, 205.74, '+5V', 'FLT'),
-    # ISW filter
-    R('R38', '100', 299.72, 55.88, 'ISW', 'ISW_F', rot=90),
-    C('C44', '1n', 317.5, 68.58, 'ISW_F', 'GND'),
     # 2.5 V reference for the fault thresholds
-    R('R48', '3.0k', 391.16, 60.96, '+5V', 'VREF25'),
+    R('R48', '2.4k', 391.16, 60.96, '+5V', 'VREF25'),
     Comp('U10', 'Reference_Voltage:LM4040DBZ-2.5', 'LM4040-2.5', 391.16, 93.98, 90,
          {'1': 'VREF25', '2': 'GND'}, SOT23, refpos=((394.97, 92.71), (394.97, 95.25))),
     C('C51', '100n', 378.46, 93.98, 'VREF25', 'GND'),
     # threshold dividers (from VREF25)
-    *divider('R39', 'R40', 'C45', '21.0k 1%', '1.0k 1%', 289.56, 101.6, 'VREF25', 'REF_A'),
+    *divider('R39', 'R40', 'C45', '3.92k 1%', '10k 1%', 289.56, 101.6, 'VREF25', 'REF_A'),
     *divider('R41', 'R42', 'C46', '3.01k 1%', '10k 1%', 314.96, 101.6, 'VREF25', 'REF_B'),
     *divider('R43', 'R44', 'C47', '8.06k 1%', '10k 1%', 340.36, 101.6, 'VREF25', 'REF_C'),
     *divider('R45', 'R46', 'C48', '6.81k 1%', '10k 1%', 365.76, 101.6, 'VREF25', 'REF_D'),
 ]
 S4_NOTES = [
-    (25.4, 30.48, 'Sheet 4: gate drivers, current sense and fault comparators', 2.0),
+    (25.4, 30.48, 'Sheet 4: gate driver, current sense and fault comparators', 2.0),
     (284.48, 160.02, 'Fault thresholds (dividers from VREF25 = 2.500 V, U10):\n'
-     'REF_A 0.114 V = 3.4 A in R13 (boost switch)\n'
-     'REF_B 1.92 V = 43.2 V on VLED\n'
+     'REF_A 1.80 V = 0.90 A LED current (U6 x20, R14 0.1 Ohm)\n'
+     'REF_B 1.92 V = 43.2 V on VBUS\n'
      'REF_C 1.38 V = 6.9 A charge current\n'
      'REF_D 1.49 V = 15.0 V battery\n'
-     'U10 current: about 0.24 mA (R48 0.83 mA minus 0.59 mA in the dividers)', 1.5),
+     'U10 current: about 0.38 mA (R48 1.04 mA minus 0.66 mA in the dividers)', 1.5),
     (25.4, 185.42, 'U2 LM2901: open-collector outputs wired together on FLT (U1 pin 24, active low, '
      'latched, 1 us filter). Signal on -, threshold on +, so a fault pulls FLT low.', 1.5),
     (25.4, 233.68,
      'Notes\n'
-     '- R29, R30, R33: PWM pins go high-impedance on a FLT fault; these keep the drivers off (SD low = both FETs off).\n'
-     '- U4 IR2104: IN = PWM0 (high = Q3 on, low = Q4 on), SD = P0.1 as GPIO. Dead time (about 520 ns) is set inside U4.\n'
-     '   It cannot hold Q4 off while Q3 switches: below about 0.2 A charge current, firmware stops switching with SD.\n'
+     '- U4 EG2132 (pins from the EGmicro datasheet V1.1): HIN = PWM0 drives Q3, LIN = PWM1 drives Q4. Both high = both off.\n'
+     '   Dead time 150-350 ns is set inside U4; run the MCU PWM pair with zero dead time.\n'
+     '- Day (buck): PWM0 duty = Q3 on-time. Below about 0.3 A charge current hold LIN low (asynchronous, D2 conducts).\n'
+     '- Night (boost): the same pair, Q4 is the switch and Q3 the synchronous rectifier. At low LED power HIN can be held low (D1 conducts).\n'
+     '- R29, R30: PWM pins go high-impedance on a FLT fault; these keep both FETs off.\n'
      '- U4 VS pin is SW_C (sheet 1). D16 (ultrafast, >=100 V) and C36 (100 nF) form the bootstrap supply.\n'
-     '- U7 split outputs: R34 sets turn-on speed, R35 turn-off.\n'
-     '- U5: charge current 5.8 A -> 1.16 V, 7 A -> 1.40 V.  U6: LED current 0.565 A -> 1.13 V.\n'
+     '- U5: charge current 5.8 A -> 1.16 V, 7 A -> 1.40 V (charging direction only).  U6: LED current 0.565 A -> 1.13 V.\n'
      '- U6 IN- (pin 4) must be Kelvin-routed to the ground pad of R14, not to the nearest ground.', 1.5),
 ]
 
 SHEETS = [
-    ('charger', 'MPPT charger', S1, S1_NOTES),
-    ('led_driver', 'LED driver', S2, S2_NOTES),
+    ('charger', 'Shared power stage', S1, S1_NOTES),
+    ('led_driver', 'LED output', S2, S2_NOTES),
     ('controller', 'Controller and supplies', S3, S3_NOTES),
-    ('drivers', 'Drivers, sense, protection', S4, S4_NOTES),
+    ('drivers', 'Driver, sense, protection', S4, S4_NOTES),
 ]
 
 
@@ -442,6 +420,21 @@ def custom_symbols():
         + '(symbol "SC95F8523_0_1" (rectangle (start -20.32 19.05) (end 20.32 -19.05) '
           '(stroke (width 0.254) (type default)) (fill (type background))))'
         + '(symbol "SC95F8523_1_1" ' + ' '.join(pins) + '))')
+    # EG2132 (EGmicro datasheet V1.1, SOP-8): 1 VCC, 2 HIN, 3 LIN, 4 GND, 5 LO, 6 VS, 7 HO, 8 VB
+    epins = [pin('input', -12.7, 3.81, 0, 'HIN', '2'), pin('input', -12.7, 1.27, 0, 'LIN', '3'),
+             pin('power_in', -12.7, -1.27, 0, 'VCC', '1'), pin('power_in', -12.7, -3.81, 0, 'GND', '4'),
+             pin('passive', 12.7, 3.81, 180, 'VB', '8'), pin('output', 12.7, 1.27, 180, 'HO', '7'),
+             pin('passive', 12.7, -1.27, 180, 'VS', '6'), pin('output', 12.7, -3.81, 180, 'LO', '5')]
+    out['EG2132'] = (
+        '(symbol "EG2132" (pin_names (offset 1.016)) (in_bom yes) (on_board yes) '
+        + prop('Reference', 'U', -7.62, 7.62, justify='left')
+        + prop('Value', 'EG2132', -7.62, -7.62, justify='left')
+        + prop('Footprint', SOIC8, 0, -10.16, hide=True)
+        + prop('Datasheet', 'https://www.egmicro.com', 0, -12.7, hide=True)
+        + prop('ki_description', '300 V half-bridge driver, HIN/LIN, 1.0/1.5 A, internal dead time, SOP-8', 0, 0, hide=True)
+        + '(symbol "EG2132_0_1" (rectangle (start -7.62 6.35) (end 7.62 -6.35) '
+          '(stroke (width 0.254) (type default)) (fill (type background))))'
+        + '(symbol "EG2132_1_1" ' + ' '.join(epins) + '))')
     # BMS (off-board)
     out['BMS_4S'] = (
         '(symbol "BMS_4S" (pin_names (offset 1.016) hide) (in_bom no) (on_board no) '
@@ -700,10 +693,11 @@ def main():
             f'  (instances (project {q(PROJECT)} (path {q("/" + ROOT_UUID)} (page {q(str(i + 2))}))))\n)')
     notes = (
         '12 V 20 W solar street light, SC95F8523 version\n\n'
-        'Sheet 1: MPPT charger (sync buck, 100 kHz)\n'
-        'Sheet 2: LED driver (boost, 100 kHz, 12 LEDs at 0.565 A)\n'
-        'Sheet 3: SC95F8523, 10 V and 5 V rails, connectors, NTCs\n'
-        'Sheet 4: gate drivers, current sense, fault comparators\n\n'
+        'Sheet 1: shared power stage, one half-bridge + one inductor:\n'
+        '         day = MPPT buck (panel -> battery), night = boost (battery -> LED bus)\n'
+        'Sheet 2: LED output (12 LEDs at 0.565 A on VBUS, disconnect, current sense)\n'
+        'Sheet 3: SC95F8523, gate-drive supply, L78L05 5 V rail, connectors, NTCs\n'
+        'Sheet 4: EG2132 gate driver, current sense, fault comparators\n\n'
         'Nets connect by global label and power symbol. Generated by generate.py;\n'
         'verify.py checks the exported netlist against the design table.\n'
         'Design notes: ../DESIGN.md and ../SC95F8523.md')
