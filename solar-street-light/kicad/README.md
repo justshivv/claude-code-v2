@@ -43,7 +43,7 @@ symbols are custom, in `solar_light.kicad_sym` (registered in `sym-lib-table`):
 
 ## Before layout
 
-- **No footprint yet**: Q3, Q4, Q5 (power MOSFETs), L2 (inductor) and F1 (fuse).
+- **No footprint yet**: Q3, Q4, Q5, Q6 (power MOSFETs), L2 (inductor) and F1 (fuse).
   Pick the exact parts, then assign footprints. The KiCad MOSFET symbol is
   G-D-S = 1-2-3; check that against the footprint's pad numbers.
 - **Q2** has a SOT-23 footprint, which assumes the part's pinout is G-S-D = 1-2-3.

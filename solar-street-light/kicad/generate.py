@@ -151,13 +151,19 @@ S1 = [
     Comp('F1', 'Device:Fuse', '10A', 134.62, 170.18, 90, {'1': 'VCHG_SH', '2': 'VBAT'}),
     *divider('R3', 'R4', 'C21', '91k', '10k', 165.1, 157.48, 'VBAT', 'VBAT_SNS'),
     Comp('J2', 'Connector_Generic:Conn_01x02', 'BATTERY', 220.98, 175.26, 0,
-         {'1': 'VBAT', '2': 'GND'}, TB2, refpos=((218.44, 168.91), (218.44, 182.88))),
+         {'1': 'VBAT', '2': 'BAT_N'}, TB2, refpos=((218.44, 168.91), (218.44, 182.88))),
+    # battery reverse-polarity protection: N-FET in the battery negative lead
+    R('R49', '100k', 238.76, 195.58, 'VBAT', 'Q6_G'),
+    Comp('D17', 'Device:D_Zener', '12V (BZT52C12)', 251.46, 205.74, 270,
+         {'1': 'Q6_G', '2': 'GND'}, 'Diode_SMD:D_SOD-123', refpos=((254.0, 204.47), (254.0, 207.01))),
+    C('C52', '100n', 271.78, 205.74, 'Q6_G', 'GND'),
+    NMOS('Q6', '40V 3mOhm (reverse battery)', 299.72, 203.2, 'Q6_G', 'BAT_N', 'GND'),
     FLAG('#FLG02', 236.22, 152.4, 'VBAT'),
     FLAG('#FLG03', 251.46, 152.4, 'GND'),
     Comp('BT1', 'Device:Battery', 'LiFePO4 4S5P 12.8V 30Ah', 279.4, 165.1, 0,
          {'1': 'VBAT', '2': '~'}, board=False),
     Comp('BMS1', 'solar_light:BMS_4S', 'BMS 4S >=10A', 279.4, 176.53, 0,
-         {'1': '~', '2': 'GND'}, board=False, refpos=((285.75, 175.26), (285.75, 177.8))),
+         {'1': '~', '2': 'BAT_N'}, board=False, refpos=((285.75, 175.26), (285.75, 177.8))),
     C('C9', '4.7u 100V', 320.04, 175.26, 'VBUS', 'GND', fp=C1210),
     C('C18', '4.7u 100V', 337.82, 175.26, 'VBUS', 'GND', fp=C1210),
     C('C19', '4.7u 100V', 355.6, 175.26, 'VBUS', 'GND', fp=C1210),
@@ -169,7 +175,7 @@ S1_NOTES = [
      'Day: synchronous buck VBUS (panel) -> battery, MPPT.  Night: the same bridge runs as a synchronous boost '
      'battery -> VBUS, which feeds the LED string (sheet 2).', 1.8),
     (304.8, 144.78, 'VBUS bus capacitors: C3, C7, C8, C9, C18, C19, C17', 1.27),
-    (25.4, 210.82,
+    (25.4, 226.06,
      'Notes\n'
      '- PV1: 80 W mono panel, Vmp 18-20 V, Voc <= 23 V (36 cells). Off-board, connects through J1. Panel Voc must stay '
      'below the LED string\'s turn-on voltage (about 30 V): no 72-cell panels.\n'
@@ -180,7 +186,11 @@ S1_NOTES = [
      '- Everything on VPV / VBUS / SW_C is rated 60 V or more; bus capacitors are 100 V X7R plus a 63 V polymer.\n'
      '- R5/R6: ADC reading of VBUS (panel voltage by day, LED voltage at night) and the 43.2 V over-voltage trip.\n'
      '- R12 is a Kelvin shunt: route VCHG and VCHG_SH to U5 as a tight pair. Hot loop C3/C7/C8 -> Q3 -> Q4 as small as possible.\n'
-     '- BT1 (LiFePO4 4S5P, 12.8 V 30 Ah) and BMS1 are off-board; they connect through J2.', 1.5),
+     '- BT1 (LiFePO4 4S5P, 12.8 V 30 Ah) and BMS1 are off-board; they connect through J2.\n'
+     '- Reverse battery: Q6 sits in the battery negative lead (J2 pin 2, BAT_N). Correct polarity: the body diode conducts, '
+     'then R49 lifts the gate to the battery voltage and Q6 turns on (current flows both ways).\n'
+     '   Reversed: the gate is at or below the source, Q6 stays off and its body diode blocks. D17 clamps Vgs to 12 V. '
+     'Q6: 40-60 V N-MOSFET, <= 3 mOhm at 10 V, no footprint yet.', 1.5),
 ]
 
 # ---------------------------------------------------------------------------

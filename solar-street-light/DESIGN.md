@@ -282,7 +282,7 @@ when the panel produces nothing.
 | Open LED string | OVP comparator → COG2 shutdown at 42.5 V |
 | Shorted LED string | Firmware opens Q2; 5 A fuse on the driver input as backup (a boost has a DC path from input to output) |
 | Boost over-current | Comparator peak limit about 3 A, every cycle |
-| Battery reverse | Fuse plus reverse-polarity FET in the battery line, or a keyed connector |
+| Battery reverse | N-MOSFET (≤ 3 mΩ) in the battery negative lead, gate fed from the battery positive through 100 kΩ with a 12 V Zener clamp; it conducts both ways when the battery is correct and blocks when reversed. Plus a keyed connector (see `SC95F8523.md` section 5) |
 | Over-temperature | LED board NTC; firmware lowers the DAC above 85 °C board temperature |
 | Firmware hang | Watchdog reset; COG outputs default to off |
 
